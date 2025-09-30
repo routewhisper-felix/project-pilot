@@ -1,6 +1,6 @@
 # ProjectPilot
 
-A modern AI chat application built with Next.js, TypeScript, Tailwind CSS, and Vercel AI SDK. Features a ChatGPT-style interface with streaming responses, built following best practices with Tailwind UI patterns, Headless UI components, and HeroIcons.
+Opinionated, minimal assistant to guide entrepreneurs from Exploration → Validation. Built on a Vercel‑first stack with Next.js App Router, Vercel AI SDK, Neon Auth, Vercel Postgres/KV/Blob.
 
 ## Features
 
@@ -35,8 +35,9 @@ A modern AI chat application built with Next.js, TypeScript, Tailwind CSS, and V
 
 ### Prerequisites
 
-- Node.js 18+ installed
-- An OpenAI API key (get one at https://platform.openai.com/api-keys)
+- Node.js 18+
+- OpenAI API key
+- Vercel CLI linked to the project
 
 ### Installation
 
@@ -46,10 +47,16 @@ A modern AI chat application built with Next.js, TypeScript, Tailwind CSS, and V
 npm install
 ```
 
-2. Create a `.env.local` file in the root directory:
+2. Pull or set env vars:
 
 ```bash
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 OPENAI_API_KEY=your_openai_api_key_here
+# Optional depending on setup
+DATABASE_URL=...
+REDIS_URL=...
+EDGE_CONFIG=...
+BLOB_READ_WRITE_TOKEN=...
 ```
 
 3. Run the development server:
@@ -58,7 +65,7 @@ OPENAI_API_KEY=your_openai_api_key_here
 npm run dev
 ```
 
-4. Open [http://localhost:3000](http://localhost:3000) to see the landing page, then click "Start Chatting" to access the AI chat interface.
+4. Open [http://localhost:3000](http://localhost:3000). Sign in at `/handler/sign-in`. Use `Workspace` → run through chat to fill Must fields, then generate artifacts/personas and run a simulation.
 
 ## Project Structure
 
@@ -66,10 +73,15 @@ npm run dev
 ProjectPilot/
 ├── app/
 │   ├── api/
-│   │   └── chat/
-│   │       └── route.ts       # AI chat API endpoint (Vercel AI SDK)
-│   ├── chat/
-│   │   └── page.tsx           # Chat interface page
+│   │   ├── artifacts/
+│   │   │   ├── [id]/export/route.ts   # PDF export
+│   │   │   └── generate/route.ts      # Generate artifact
+│   │   ├── personas/generate/route.ts # Generate persona
+│   │   ├── simulations/pitch/route.ts # Run pitch validation
+│   │   └── chat/route.ts              # Chat endpoint
+│   ├── (app)/chat/page.tsx            # Chat UI
+│   ├── (app)/artifacts/...            # Artifacts list + view
+│   ├── (app)/workspace/[slug]/...     # Workspace dashboard, personas, simulations
 │   ├── layout.tsx             # Root layout
 │   ├── page.tsx               # Landing page
 │   └── globals.css            # Global styles with Tailwind
@@ -101,10 +113,9 @@ ProjectPilot/
 - HeroIcons for send (PaperAirplane) and stop (Stop) buttons
 - Keyboard shortcuts (Enter to send, Shift+Enter for new line)
 
-### Landing Page
-- Modern gradient design
-- Feature cards with hover effects
-- HeroIcons throughout (Bolt, Sparkles, CpuChip, etc.)
+### Workspace Dashboard
+- Counts for Artifacts/Personas and latest simulation status
+- Onboarding CTA if Must fields are missing
 
 ## Available Scripts
 
@@ -119,7 +130,11 @@ Create a `.env.local` file with the following variables:
 
 ```bash
 # Required
-OPENAI_API_KEY=your_openai_api_key_here
+NEXT_PUBLIC_STACK_PROJECT_ID=...
+NEXT_PUBLIC_STACK_PUBLISHABLE_CLIENT_KEY=...
+STACK_SECRET_SERVER_KEY=...
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+OPENAI_API_KEY=...
 ```
 
 ## Design Philosophy

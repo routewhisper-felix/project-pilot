@@ -1,6 +1,6 @@
 import { getWorkspaceBySlug } from '@/server/queries/workspace';
 import { db } from '@/lib/db';
-import { artifacts, personas, simulationRuns } from '@/drizzle/schema';
+import { artifacts, personas, simulationRuns, businessProfiles } from '@/drizzle/schema';
 import { eq, desc } from 'drizzle-orm';
 import Link from 'next/link';
 
@@ -15,6 +15,10 @@ export default async function WorkspaceHome({ params }: { params: { slug: string
     .where(eq(simulationRuns.workspaceId, ws.id))
     .orderBy(desc(simulationRuns.createdAt))
     .limit(1);
+  const [bpCountRow] = await db
+    .select({ count: db.fn.count(businessProfiles.id) })
+    .from(businessProfiles)
+    .where(eq(businessProfiles.workspaceId, ws.id));
 
   return (
     <div className="max-w-5xl mx-auto p-6">
@@ -33,6 +37,13 @@ export default async function WorkspaceHome({ params }: { params: { slug: string
           <div className="text-sm mt-1">{latestRun ? `Status: ${latestRun.status}` : 'None yet'}</div>
         </Link>
       </div>
+      {Number(bpCountRow.count) === 0 && (
+        <div className="mt-6 p-4 border rounded-md bg-gray-50 text-sm">
+          <div className="font-medium mb-1">Get started</div>
+          <p className="text-gray-700 mb-2">Complete your Must fields to unlock artifacts and simulations.</p>
+          <Link href="/chat" className="px-3 py-1.5 border rounded-md inline-block">Open Chat</Link>
+        </div>
+      )}
     </div>
   );
 }
