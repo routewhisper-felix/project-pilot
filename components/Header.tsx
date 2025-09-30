@@ -17,9 +17,20 @@ export default function Header() {
         <Link href="/" className="font-semibold">ProjectPilot</Link>
         <nav className="flex items-center gap-3">
           {user && workspaceSlug && (
-            <Link href={`/workspace/${workspaceSlug}`} className="text-sm text-gray-700 dark:text-gray-300">
-              Workspace
-            </Link>
+            <>
+              <Link href={`/workspace/${workspaceSlug}`} className="text-sm text-gray-700 dark:text-gray-300">
+                Workspace
+              </Link>
+              <Link href={`/workspace/${workspaceSlug}/personas`} className="text-sm text-gray-700 dark:text-gray-300">
+                Personas
+              </Link>
+              <Link href={`/workspace/${workspaceSlug}/simulations`} className="text-sm text-gray-700 dark:text-gray-300">
+                Simulations
+              </Link>
+              <Link href={`/artifacts`} className="text-sm text-gray-700 dark:text-gray-300">
+                Artifacts
+              </Link>
+            </>
           )}
           {user ? (
             <UserButton />
