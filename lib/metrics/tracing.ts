@@ -3,7 +3,8 @@ export function traceStart(name: string, extra?: Record<string, unknown>) {
   return {
     end: (more?: Record<string, unknown>) => {
       const ms = Date.now() - start;
-      console.log(`[trace] ${name}`, { ms, ...extra, ...more });
+      const entry = { ts: new Date().toISOString(), name, ms, ...extra, ...more };
+      console.log(`[trace]`, entry);
       return ms;
     },
   };

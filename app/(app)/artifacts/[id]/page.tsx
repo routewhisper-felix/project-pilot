@@ -15,9 +15,12 @@ export default async function ArtifactView({ params }: { params: { id: string } 
       <div className="prose prose-sm dark:prose-invert max-w-none">
         <ReactMarkdown>{row.contentMd || ''}</ReactMarkdown>
       </div>
-      {row.blobUrl && (
-        <a href={row.blobUrl} target="_blank" rel="noreferrer" className="inline-block mt-4 text-sm text-blue-600">Open raw file</a>
-      )}
+      <div className="mt-4 flex gap-3">
+        <a href={`/api/artifacts/${params.id}/export`} className="px-3 py-1.5 text-sm border rounded-md">Download PDF</a>
+        {row.blobUrl && (
+          <a href={row.blobUrl} target="_blank" rel="noreferrer" className="px-3 py-1.5 text-sm border rounded-md">Open raw file</a>
+        )}
+      </div>
     </div>
   );
 }

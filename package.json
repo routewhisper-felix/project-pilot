@@ -23,6 +23,7 @@
     "drizzle-orm": "^0.44.5",
     "ioredis": "^5.8.0",
     "next": "^15.5.4",
+    "pdf-lib": "^1.17.1",
     "pgvector": "^0.2.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

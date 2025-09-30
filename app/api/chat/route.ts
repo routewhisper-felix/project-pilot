@@ -6,6 +6,7 @@ import { traceStart } from '@/lib/metrics/tracing';
 import { stackServerApp } from '@/stack';
 import { headers } from 'next/headers';
 import { eq } from 'drizzle-orm';
+import { assertRateLimit } from '@/lib/rate-limit';
 
 // Allow streaming responses up to 30 seconds
 export const maxDuration = 30;
@@ -16,6 +17,13 @@ export async function POST(req: Request) {
 
   // get user (for workspace scoping via our default slug scheme)
   const user = await stackServerApp.getUser({ tokenStore: 'nextjs-cookie' as any });
+  // Rate limit per user
+  if (user) {
+    const rl = await assertRateLimit(`chat:${user.id}`, 20, 60);
+    if (!('allowed' in rl) || rl.allowed === false) {
+      return new Response('Rate limit exceeded. Try again shortly.', { status: 429 });
+    }
+  }
 
   const model = getDefaultModel();
 

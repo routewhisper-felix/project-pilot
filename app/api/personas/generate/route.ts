@@ -6,6 +6,8 @@ import { personas, businessProfiles, workspaces, workspaceMembers } from '@/driz
 import { eq } from 'drizzle-orm';
 import { generateEmbedding } from '@/lib/ai/embeddings';
 import { stackServerApp } from '@/stack';
+import { assertRateLimit } from '@/lib/rate-limit';
+import { getDefaultWorkspaceForUser } from '@/server/auth/authorize';
 
 export const runtime = 'nodejs';
 
@@ -14,14 +16,14 @@ export async function POST() {
     const user = await stackServerApp.getUser({ tokenStore: 'nextjs-cookie' as any });
     if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-    const ws = await db
-      .select({ id: workspaces.id })
-      .from(workspaceMembers)
-      .leftJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
-      .where(eq(workspaceMembers.userId, user.id))
-      .limit(1);
-    const workspaceId = ws[0]?.id;
+    const ws = await getDefaultWorkspaceForUser(user.id);
+    const workspaceId = ws?.id;
     if (!workspaceId) return NextResponse.json({ error: 'no_workspace' }, { status: 400 });
+
+    const rl = await assertRateLimit(`persona:${user.id}`, 6, 60);
+    if (!('allowed' in rl) || rl.allowed === false) {
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+    }
 
     const [bp] = await db
       .select()
