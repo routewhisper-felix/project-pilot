@@ -14,11 +14,45 @@ import {
 } from '@heroicons/react/24/solid';
 
 export default function ChatPage() {
-  const { messages, input, handleInputChange, handleSubmit, isLoading, stop } = useChat({
+  const { messages, input, handleInputChange, handleSubmit, isLoading, stop, error } = useChat({
     api: '/api/chat',
+    onResponse: async (response) => {
+      console.log('[chat] onResponse:', { 
+        status: response.status, 
+        ok: response.ok,
+        headers: Object.fromEntries(response.headers.entries()),
+        contentType: response.headers.get('content-type')
+      });
+      
+      // Log first chunk of response body for debugging
+      if (!response.ok) {
+        const text = await response.clone().text();
+        console.error('[chat] non-ok response body:', text.substring(0, 500));
+      }
+    },
+    onFinish: (message) => {
+      console.log('[chat] onFinish:', { messageId: message.id, role: message.role, contentLength: message.content.length });
+    },
+    onError: (error) => {
+      console.error('[chat] onError:', error, {
+        message: error.message,
+        stack: error.stack,
+        cause: error.cause
+      });
+    },
   });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    console.log('[chat] messages updated:', { count: messages.length, isLoading });
+  }, [messages, isLoading]);
+
+  useEffect(() => {
+    if (error) {
+      console.error('[chat] error state:', error);
+    }
+  }, [error]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

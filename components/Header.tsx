@@ -1,12 +1,14 @@
 "use client";
 import Link from 'next/link';
 import { useUser, UserButton } from '@stackframe/stack';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 
-export default function Header() {
-  const user = useUser();
+function HeaderContent() {
+  const user = useUser({ or: 'return-null' });
   const [workspaceSlug, setWorkspaceSlug] = useState<string | null>(null);
+  
   useEffect(() => {
+    console.log('[header] user state:', { hasUser: !!user, userId: user?.id });
     // derive default workspace slug based on our ensureUserAndWorkspace scheme
     if (user?.id) setWorkspaceSlug(`ws-${user.id.slice(0, 8)}`);
   }, [user?.id]);
@@ -43,3 +45,17 @@ export default function Header() {
   );
 }
 
+export default function Header() {
+  return (
+    <Suspense fallback={
+      <header className="w-full border-b border-gray-200 dark:border-gray-800">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="font-semibold">ProjectPilot</div>
+          <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
+        </div>
+      </header>
+    }>
+      <HeaderContent />
+    </Suspense>
+  );
+}

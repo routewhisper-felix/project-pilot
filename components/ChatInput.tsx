@@ -22,15 +22,21 @@ export default function ChatInput({
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       if (!isLoading && input.trim()) {
+        console.log('[chat.input] submitting via Enter key:', { inputLength: input.length });
         handleSubmit(e as any);
       }
     }
   };
 
+  const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
+    console.log('[chat.input] form submitted:', { inputLength: input.length, isLoading });
+    handleSubmit(e);
+  };
+
   return (
     <div className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950">
       <div className="max-w-4xl mx-auto p-4">
-        <form onSubmit={handleSubmit} className="relative">
+        <form onSubmit={handleFormSubmit} className="relative">
           <textarea
             value={input}
             onChange={handleInputChange}

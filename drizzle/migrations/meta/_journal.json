@@ -15,6 +15,13 @@
       "when": 1759272872162,
       "tag": "0001_mighty_morgan_stark",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1759277621133,
+      "tag": "0002_minor_groot",
+      "breakpoints": true
     }
   ]
 }
