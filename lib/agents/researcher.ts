@@ -274,7 +274,7 @@ export class DynamicProductResearcher extends BaseAgentImpl {
         tools,
         temperature: this.config.temperature || 0.8, // Slightly higher for more natural variation
         maxTokens: this.config.maxTokens || 2000,
-        maxToolRoundtrips: 5, // Allow multiple tool calls in sequence and ensure continuation after tools
+        maxToolRoundtrips: 10, // Allow extensive autonomous tool chains for thorough research (THINK → PLAN → EXECUTE)
       })
 
       // Return the streamable response
