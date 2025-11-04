@@ -1,0 +1,335 @@
+---
+description: "TypeScript coding standards, type safety practices, and style conventions for ProjectPilot. Focuses on strict typing, interfaces, and best practices."
+globs: ["**/*.ts", "**/*.tsx"]
+alwaysApply: true
+---
+
+# TypeScript Style Guide
+
+## TypeScript Configuration
+
+- Enable strict mode in `tsconfig.json`:
+  ```json
+  {
+    "compilerOptions": {
+      "strict": true,
+      "noImplicitAny": true,
+      "strictNullChecks": true,
+      "strictFunctionTypes": true,
+      "strictBindCallApply": true,
+      "strictPropertyInitialization": true,
+      "noImplicitThis": true,
+      "alwaysStrict": true,
+      "noUnusedLocals": true,
+      "noUnusedParameters": true,
+      "noImplicitReturns": true,
+      "noFallthroughCasesInSwitch": true
+    }
+  }
+  ```
+
+## Type Safety Principles
+
+### Use TypeScript for All Code
+
+- Write all code in TypeScript (`.ts`, `.tsx`)
+- Avoid `any` type; prefer `unknown` with runtime checks
+- Explicitly type function inputs and outputs
+- Use type inference where appropriate, but be explicit for public APIs
+
+### Prefer Interfaces Over Types
+
+- Use `interface` for object shapes that might be extended
+- Use `type` for unions, intersections, and primitive compositions
+- Prefer interfaces for component props and function parameters
+
+```typescript
+// Good: Interface for extensible object shapes
+interface User {
+  id: string
+  email: string
+  name: string
+}
+
+// Good: Type for unions
+type Status = 'pending' | 'active' | 'inactive'
+
+// Good: Type for intersections
+type AdminUser = User & { role: 'admin' }
+```
+
+### Avoid Enums
+
+- Use const objects or union types instead of enums
+- Prefer const assertions for type safety
+
+```typescript
+// Bad: Enum
+enum Status {
+  Pending = 'pending',
+  Active = 'active'
+}
+
+// Good: Const object
+const Status = {
+  Pending: 'pending',
+  Active: 'active'
+} as const
+
+type Status = typeof Status[keyof typeof Status]
+```
+
+### Type Guards and Narrowing
+
+- Use type guards for runtime type checking
+- Leverage discriminated unions for complex state
+
+```typescript
+// Type guard
+function isUser(value: unknown): value is User {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    'email' in value
+  )
+}
+
+// Discriminated union
+type Result<T> =
+  | { success: true; data: T }
+  | { success: false; error: string }
+```
+
+### Use `satisfies` Operator
+
+- Use `satisfies` for type validation without losing inference
+
+```typescript
+// Validates type but preserves inference
+const config = {
+  apiUrl: 'https://api.example.com',
+  timeout: 5000
+} satisfies Config
+```
+
+## Naming Conventions
+
+### Variables and Functions
+
+- Use camelCase for variables and functions
+- Use descriptive names with auxiliary verbs (`isLoading`, `hasError`, `canSubmit`)
+- Prefix boolean variables with `is`, `has`, `can`, `should`
+- Use verb phrases for functions (`getUser`, `createWorkspace`, `validateInput`)
+
+### Types and Interfaces
+
+- Use PascalCase for types and interfaces
+- Use descriptive names that indicate purpose
+- Prefix interfaces with `I` only if necessary for clarity (generally avoid)
+
+```typescript
+// Good
+interface UserProfile {
+  id: string
+  name: string
+}
+
+type UserStatus = 'active' | 'inactive'
+
+// Avoid
+interface IUserProfile { }
+```
+
+### Constants
+
+- Use UPPER_SNAKE_CASE for constants
+- Use descriptive names that convey meaning
+
+```typescript
+const MAX_RETRY_ATTEMPTS = 3
+const DEFAULT_TIMEOUT = 5000
+const API_BASE_URL = 'https://api.example.com'
+```
+
+## Function Signatures
+
+### Explicit Return Types
+
+- Explicitly type function return values for public APIs
+- Use type inference for simple internal functions
+
+```typescript
+// Good: Explicit return type
+function getUser(id: string): User | null {
+  // ...
+}
+
+// Good: Type inference for simple functions
+const double = (n: number) => n * 2
+```
+
+### Function Parameters
+
+- Always type function parameters
+- Use optional parameters (`?`) instead of `undefined` unions where appropriate
+- Use default parameters for optional values
+
+```typescript
+// Good
+function createUser(
+  email: string,
+  name: string,
+  role?: 'admin' | 'user'
+): User {
+  // ...
+}
+
+// Good: Default parameter
+function greet(name: string = 'Guest'): string {
+  return `Hello, ${name}`
+}
+```
+
+## Advanced TypeScript Features
+
+### Utility Types
+
+- Leverage TypeScript utility types (`Partial`, `Pick`, `Omit`, `Required`, etc.)
+- Create custom utility types when needed
+
+```typescript
+// Use utility types
+type UserUpdate = Partial<User>
+type UserPublic = Omit<User, 'password' | 'internalId'>
+type UserRequired = Required<Pick<User, 'email' | 'name'>>
+```
+
+### Mapped Types
+
+- Use mapped types for dynamic type generation
+- Create reusable type patterns
+
+```typescript
+// Mapped type example
+type Readonly<T> = {
+  readonly [P in keyof T]: T[P]
+}
+```
+
+### Conditional Types
+
+- Use conditional types for complex type logic
+- Document complex types with JSDoc
+
+```typescript
+// Conditional type
+type NonNullable<T> = T extends null | undefined ? never : T
+```
+
+## Component Props
+
+### Type Props Explicitly
+
+- Always type component props with interfaces
+- Use `React.FC` or explicit prop types for functional components
+
+```typescript
+// Good: Explicit props interface
+interface ButtonProps {
+  label: string
+  onClick: () => void
+  disabled?: boolean
+}
+
+function Button({ label, onClick, disabled }: ButtonProps) {
+  // ...
+}
+
+// Good: React.FC with props
+const Button: React.FC<ButtonProps> = ({ label, onClick, disabled }) => {
+  // ...
+}
+```
+
+### Generic Components
+
+- Use generics for reusable, type-safe components
+- Provide meaningful generic constraints
+
+```typescript
+interface ListProps<T> {
+  items: T[]
+  renderItem: (item: T) => React.ReactNode
+}
+
+function List<T>({ items, renderItem }: ListProps<T>) {
+  // ...
+}
+```
+
+## Error Handling
+
+### Type-Safe Error Handling
+
+- Use typed error handling
+- Create custom error types when needed
+
+```typescript
+class ValidationError extends Error {
+  constructor(
+    public field: string,
+    public message: string
+  ) {
+    super(message)
+    this.name = 'ValidationError'
+  }
+}
+
+// Type-safe error handling
+function validateUser(user: unknown): user is User {
+  if (!isUser(user)) {
+    throw new ValidationError('user', 'Invalid user data')
+  }
+  return true
+}
+```
+
+## Documentation
+
+### JSDoc Comments
+
+- Document complex types and functions with JSDoc
+- Use `@param`, `@returns`, and `@throws` tags
+
+```typescript
+/**
+ * Validates user input and creates a new user.
+ * @param email - The user's email address
+ * @param name - The user's full name
+ * @returns The created user object
+ * @throws {ValidationError} If the email is invalid
+ */
+function createUser(email: string, name: string): User {
+  // ...
+}
+```
+
+## Best Practices
+
+1. **Avoid `any`**: Use `unknown` with type guards instead
+2. **Use type inference**: Let TypeScript infer types when obvious
+3. **Be explicit for public APIs**: Type function signatures explicitly
+4. **Use const assertions**: For literal types and readonly data
+5. **Leverage type narrowing**: Use type guards and discriminated unions
+6. **Document complex types**: Use JSDoc for intricate type logic
+7. **Prefer interfaces**: Use interfaces for object shapes, types for unions
+8. **Avoid enums**: Use const objects or union types instead
+9. **Use utility types**: Leverage built-in and custom utility types
+10. **Keep types close**: Define types near where they're used when possible
+
+## Resources
+
+- [TypeScript Handbook](https://www.typescriptlang.org/docs/handbook/intro.html)
+- [TypeScript Deep Dive](https://basarat.gitbook.io/typescript/)
+- [TypeScript Utility Types](https://www.typescriptlang.org/docs/handbook/utility-types.html)

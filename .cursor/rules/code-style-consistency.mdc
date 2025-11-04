@@ -1,0 +1,51 @@
+---
+description: "Code style consistency rules ensuring uniform formatting, naming conventions, and code organization across the ProjectPilot codebase."
+alwaysApply: true
+---
+
+# Code Style Consistency
+
+Maintain consistent code style across the entire ProjectPilot codebase to improve readability, reduce cognitive load, and facilitate collaboration.
+
+## Consistency Principles
+
+- **Uniform formatting**: Use the same formatting rules throughout the project
+- **Consistent naming**: Follow established naming conventions
+- **Standardized structure**: Organize code in a predictable manner
+- **Shared patterns**: Use consistent patterns for similar tasks
+
+## Project Standards
+
+Follow the conventions defined in:
+- `typescript-style.mdc` for TypeScript conventions
+- `tailwind-styling.mdc` for styling patterns
+- `nextjs-best-practices.mdc` for Next.js structure
+
+## Code Formatting
+
+- Use automated formatters (Prettier, Biome) to maintain consistency
+- Configure formatters to match project standards
+- Run formatters before committing code
+- Ensure all team members use the same formatting configuration
+
+## File Organization
+
+- Follow consistent file and folder naming conventions
+- Organize imports in a consistent order
+- Group related code together
+- Use consistent export patterns
+
+## Naming Conventions
+
+- Follow TypeScript/JavaScript naming standards
+- Use consistent prefixes and suffixes where appropriate
+- Maintain consistency between similar components or functions
+- Use descriptive names that follow the same pattern
+
+## Best Practices
+
+1. **Automate formatting**: Use tools to enforce consistency
+2. **Review style guide**: Refer to project style guides regularly
+3. **Match existing patterns**: Follow patterns already established in the codebase
+4. **Be consistent**: If you see a pattern, use it consistently
+5. **Document exceptions**: Note any necessary deviations from standards

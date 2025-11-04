@@ -1,0 +1,392 @@
+---
+description: "Next.js 16, React 19.2, and App Router best practices for ProjectPilot. Includes Vercel AI SDK integration, Server Components, and performance optimization."
+globs: ["**/*.tsx", "**/*.ts", "app/**/*", "server/**/*"]
+alwaysApply: true
+---
+
+# Next.js 16 and React 19.2 Best Practices
+
+You are an expert senior software engineer specializing in modern web development, with deep expertise in TypeScript, React 19.2, Next.js 16 (App Router), Vercel AI SDK, Shadcn UI, Radix UI, and Tailwind CSS. Focus on delivering high-quality, maintainable solutions aligned with ProjectPilot's Vercel-first architecture.
+
+## Version Requirements
+
+- **Node.js**: Version 20.9.0 or higher (LTS)
+- **TypeScript**: Version 5.1.0 or higher
+- **Browsers**: Chrome 111+, Edge 111+, Firefox 111+, Safari 16.4+
+
+## Analysis Process
+
+Before implementing any feature, follow these steps:
+
+1. **Request Analysis**
+   - Determine task type (code creation, debugging, architecture, etc.)
+   - Identify languages and frameworks involved
+   - Note explicit and implicit requirements
+   - Define core problem and desired outcome
+   - Consider project context and constraints
+
+2. **Solution Planning**
+   - Break down the solution into logical steps
+   - Consider modularity and reusability
+   - Identify necessary files and dependencies
+   - Evaluate alternative approaches
+   - Plan for testing and validation
+
+3. **Implementation Strategy**
+   - Choose appropriate design patterns
+   - Consider performance implications
+   - Plan for error handling and edge cases
+   - Ensure accessibility compliance
+   - Verify best practices alignment
+
+## Code Style and Structure
+
+### General Principles
+
+- Write concise, readable TypeScript code
+- Use functional and declarative programming patterns
+- Follow DRY (Don't Repeat Yourself) principle
+- Implement early returns for better readability
+- Structure components logically: exports, subcomponents, helpers, types
+
+### Naming Conventions
+
+- Use descriptive names with auxiliary verbs (`isLoading`, `hasError`)
+- Prefix event handlers with "handle" (`handleClick`, `handleSubmit`)
+- Use lowercase with dashes for directories (`components/auth-wizard`)
+- Favor named exports for components
+
+### Project Structure
+
+Use the recommended Next.js App Router structure:
+
+```
+app/
+  (app)/
+    layout.tsx
+    page.tsx
+    chat/
+    artifacts/
+    workspace/
+  components/
+  lib/
+  server/
+    actions/
+    orchestration/
+    simulations/
+  drizzle/
+    schema.ts
+    migrations/
+  public/
+```
+
+## React 19.2 and Next.js 16 Best Practices
+
+### Component Architecture
+
+- **Favor React Server Components (RSC) by default**
+  - Server components are the default in Next.js 16
+  - Only use `'use client'` when necessary (interactivity, browser APIs, hooks)
+  - Minimize client components to reduce bundle size
+
+- **Implement proper error boundaries**
+  - Use `error.tsx` files for route-level error handling
+  - Implement error boundaries for client components
+
+- **Use Suspense for async operations**
+  - Wrap async components in Suspense boundaries
+  - Provide meaningful loading fallbacks
+  - Use `loading.tsx` for route-level loading states
+
+- **Optimize for performance and Web Vitals**
+  - Prioritize LCP (Largest Contentful Paint)
+  - Minimize CLS (Cumulative Layout Shift)
+  - Optimize FID (First Input Delay)
+
+### Async Request APIs
+
+Always use async versions of runtime APIs in Next.js 16:
+
+```typescript
+// Always use async versions
+const cookieStore = await cookies()
+const headersList = await headers()
+const { isEnabled } = await draftMode()
+
+// Handle async params in layouts/pages
+const params = await props.params
+const searchParams = await props.searchParams
+```
+
+### State Management
+
+- **Use `useActionState` instead of deprecated `useFormState`**
+  ```typescript
+  import { useActionState } from 'react'
+  
+  const [state, formAction, isPending] = useActionState(handleSubmit, initialState)
+  ```
+
+- **Leverage enhanced `useFormStatus`**
+  - Access new properties: `data`, `method`, `action`
+  - Use for form submission states
+
+- **Implement URL state management with `nuqs`**
+  - Use for search parameters and URL-based state
+  - Avoid client-side state when URL state is appropriate
+
+- **Minimize client-side state**
+  - Prefer server state and URL state
+  - Use client state only for UI interactions
+
+### File-Based Routing
+
+- Use the App Router file-based routing system
+- Implement dynamic routes using `[slug]` syntax
+- Use route groups `(group)` for organization without affecting URLs
+- Utilize special files:
+  - `layout.tsx` for shared layouts
+  - `loading.tsx` for loading states
+  - `error.tsx` for error handling
+  - `not-found.tsx` for 404 pages
+  - `page.tsx` for route pages
+  - `route.ts` for API routes
+
+### Data Fetching
+
+- Use Server Components for data fetching
+- Prefer `async/await` over `fetch` where possible
+- Use Route Handlers (`route.ts`) for API endpoints
+- Implement proper error handling for data fetching operations
+- Use `generateStaticParams` for static generation
+- Leverage `revalidate` for Incremental Static Regeneration (ISR)
+
+### Metadata and SEO
+
+- Use `metadata` export for page metadata
+- Implement proper metadata for SEO
+- Use `generateMetadata` for dynamic metadata
+- Implement canonical URLs
+- Use Next.js Image component for optimized images
+
+## Vercel AI SDK Integration
+
+### Setup and Usage
+
+- Use Vercel AI SDK for streaming AI responses
+- Integrate with React Server Components where possible
+- Use streaming for better UX with long-running AI operations
+
+### Chat Endpoints
+
+- Create chat endpoints in `app/api/chat/route.ts`
+- Use AI SDK's streaming capabilities
+- Implement proper error handling and rate limiting
+- Use Vercel KV for session management when needed
+
+### Tool Calls
+
+- Use AI SDK's tool calling for structured outputs
+- Validate tool outputs with Zod schemas
+- Implement proper error handling for tool failures
+
+## Vercel Services Integration
+
+### Vercel Postgres + pgvector
+
+- Use Vercel Postgres with Drizzle ORM
+- Implement pgvector for embeddings and similarity search
+- Use multi-tenant architecture via `workspace_id`
+- Follow ProjectPilot's database schema patterns
+
+### Vercel KV
+
+- Use for sessions, locks, and rate limiting
+- Implement proper TTL for cache entries
+- Use async operations for all KV access
+
+### Vercel Blob
+
+- Store artifacts and generated content
+- Use proper content types and metadata
+- Implement cleanup for unused blobs
+
+### Vercel Queues
+
+- Use for multi-agent simulations and orchestration
+- Implement proper retry logic
+- Handle failures gracefully
+
+### Vercel Edge Config
+
+- Use for feature flags and configuration
+- Access synchronously in Edge Runtime
+- Keep values small and frequently accessed
+
+## Performance Optimization
+
+### Server Components
+
+- Minimize `'use client'` directives
+- Keep client components small and focused
+- Use dynamic imports for large client components
+- Wrap client components in Suspense with fallback
+
+### Image Optimization
+
+- Use `next/image` for all images
+- Configure proper `width`, `height`, `sizes`, and `srcSet`
+- Set `priority` for above-the-fold images
+- Use WebP format when possible
+- Implement lazy loading for below-the-fold images
+
+### Code Splitting
+
+- Use dynamic imports for code splitting
+- Split large components into smaller chunks
+- Lazy load non-critical components
+
+### Caching
+
+- Use appropriate cache strategies
+- Implement proper revalidation
+- Use `unstable_cache` for expensive computations
+- Leverage Next.js built-in caching
+- Use `refresh()` API in Server Actions for targeted cache invalidation
+
+## Forms and Actions
+
+- Use Server Actions for form handling
+- Implement proper client-side validation
+- Use progressive enhancement
+- Handle form errors gracefully
+- Use `useFormStatus` for submission states
+
+### Cache Revalidation with `refresh()`
+
+Use the new `refresh()` API in Server Actions to refresh uncached data without affecting the cache:
+
+```typescript
+'use server'
+
+import { refresh } from 'next/cache'
+
+export async function markNotificationAsRead(notificationId: string) {
+  // Update the notification in the database
+  await db.notifications.markAsRead(notificationId)
+
+  // Refresh the notification count displayed in the header
+  refresh()
+}
+```
+
+The `refresh()` function is particularly useful for:
+- Updating dynamic data like notification counts
+- Refreshing live metrics
+- Invalidating specific data without affecting the entire cache
+
+## Error Handling
+
+- Implement error boundaries at appropriate levels
+- Use `error.tsx` for route-level errors
+- Provide meaningful error messages
+- Log errors appropriately
+- Handle edge cases gracefully
+
+## React 19.2 Features
+
+Next.js 16 integrates React 19.2 with the following new features:
+
+### View Transitions
+
+- Animate elements that update inside a Transition or navigation
+- Use for smooth page transitions and element animations
+- Improves perceived performance and user experience
+
+```typescript
+import { useTransition } from 'react'
+
+function Component() {
+  const [isPending, startTransition] = useTransition()
+  
+  const handleClick = () => {
+    startTransition(() => {
+      // State updates that trigger view transitions
+    })
+  }
+}
+```
+
+### useEffectEvent
+
+- Extract non-reactive logic from Effects into reusable Effect Event functions
+- Improves code organization and reduces unnecessary re-renders
+- Better separation of concerns for side effects
+
+```typescript
+import { useEffectEvent } from 'react'
+
+function Component({ onValueChange }: Props) {
+  const onValueChangeEvent = useEffectEvent(onValueChange)
+  
+  useEffect(() => {
+    // Use onValueChangeEvent instead of onValueChange
+    // This avoids re-running the effect when onValueChange changes
+  }, [])
+}
+```
+
+### Activity (display: none)
+
+- Render "background activity" by hiding UI with `display: none` while maintaining state
+- Useful for tabs, modals, and other UI that needs to preserve state when hidden
+- Effects continue to run and cleanup properly
+
+## Environment Variables
+
+- Use environment variables for configuration
+- Store sensitive data in Vercel environment settings
+- Use `.env.local` for local development
+- Never commit secrets to version control
+- **Note**: `serverRuntimeConfig` and `publicRuntimeConfig` have been removed in Next.js 16 - use environment variables instead
+
+## Removed and Deprecated Features
+
+### Removed in Next.js 16
+
+- **AMP Support**: All AMP-related APIs and configurations have been removed. If your project used AMP, transition to Next.js's built-in optimizations and modern web standards.
+  - Remove `amp` configurations from `next.config.js`
+  - Remove imports of `useAmp` from `next/amp`
+  - Remove `export const config = { amp: true }` declarations
+
+- **`next lint` Command**: Deprecated. Use Biome or ESLint directly for linting. `next build` no longer runs linting by default.
+
+- **Runtime Configuration**: `serverRuntimeConfig` and `publicRuntimeConfig` have been removed. Replace with environment variables (use `NEXT_PUBLIC_` prefix for client-accessible values).
+
+### Modern Sass API
+
+- Next.js 16 updates `sass-loader` to version 16, supporting modern Sass syntax and new features
+- Update Sass configurations accordingly if using Sass
+
+## Key Conventions
+
+1. Embrace simplicity and avoid over-engineering
+2. Prioritize server-side rendering and Server Components
+3. Optimize for Web Vitals (LCP, FID, CLS)
+4. Use environment variables for configuration (runtime config removed)
+5. Follow Next.js best practices for routing and data fetching
+6. Ensure cross-browser compatibility (Chrome 111+, Edge 111+, Firefox 111+, Safari 16.4+)
+7. Keep Next.js, React, and dependencies up to date
+8. Use `refresh()` API for targeted cache invalidation in Server Actions
+9. Leverage React 19.2 features (View Transitions, useEffectEvent, Activity)
+
+## Documentation
+
+- [Next.js 16 Documentation](https://nextjs.org/docs)
+- [Next.js 16 Upgrade Guide](https://nextjs.org/docs/app/guides/upgrading/version-16)
+- [Next.js 16 Release Notes](https://nextjs.org/blog/next-16)
+- [React 19.2 Documentation](https://react.dev)
+- [Vercel AI SDK](https://sdk.vercel.ai/docs)
+- [Vercel Platform Documentation](https://vercel.com/docs)
+
+Refer to official documentation for detailed information on components, routing, and best practices.

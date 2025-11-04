@@ -1,0 +1,412 @@
+---
+description: "Tailwind CSS styling guidelines, utility classes, responsive design, and Shadcn UI integration for ProjectPilot."
+globs: ["**/*.tsx", "**/*.jsx", "**/*.css"]
+alwaysApply: true
+---
+
+# Tailwind CSS Styling Guide
+
+## Core Principles
+
+- Use Tailwind CSS utility classes for all styling
+- Avoid custom CSS unless absolutely necessary
+- Maintain consistent order of utility classes
+- Use Tailwind's responsive variants for adaptive designs
+- Leverage Shadcn UI and Headless UI for pre-built components
+- Follow mobile-first responsive design approach
+
+## Utility Class Organization
+
+### Consistent Class Order
+
+Maintain a consistent order when applying multiple utility classes:
+
+1. Layout (display, position, flex, grid)
+2. Spacing (margin, padding)
+3. Sizing (width, height)
+4. Typography (font, text, line-height)
+5. Visual (background, border, shadow)
+6. Effects (opacity, transform)
+7. Interactivity (hover, focus, transition)
+
+```typescript
+// Good: Organized class order
+<div className="flex items-center gap-4 p-6 w-full bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow">
+  {/* ... */}
+</div>
+
+// Bad: Random class order
+<div className="bg-white flex p-6 rounded-lg shadow-md gap-4 items-center w-full">
+  {/* ... */}
+</div>
+```
+
+## Responsive Design
+
+### Mobile-First Approach
+
+Use Tailwind's responsive breakpoints with mobile-first design:
+
+- Default: Mobile styles (no prefix)
+- `sm:` 640px and up
+- `md:` 768px and up
+- `lg:` 1024px and up
+- `xl:` 1280px and up
+- `2xl:` 1536px and up
+
+```typescript
+// Mobile-first: Base styles for mobile, then override for larger screens
+<div className="
+  flex flex-col gap-4
+  md:flex-row md:gap-6
+  lg:gap-8
+">
+  {/* ... */}
+</div>
+```
+
+### Responsive Patterns
+
+- Use responsive variants consistently
+- Test on multiple screen sizes
+- Consider touch targets on mobile (minimum 44x44px)
+- Use responsive typography with `text-sm md:text-base lg:text-lg`
+
+## Component Styling with Shadcn UI
+
+### Shadcn UI Integration
+
+- Import Shadcn components from `@/components/ui`
+- Customize using Tailwind classes via component props
+- Use `cn()` utility for conditional class merging
+
+```typescript
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+
+function CustomButton({ className, variant, ...props }) {
+  return (
+    <Button
+      className={cn(
+        'custom-additional-classes',
+        className
+      )}
+      variant={variant}
+      {...props}
+    />
+  )
+}
+```
+
+### Headless UI Integration
+
+- Use Headless UI for accessible, unstyled components
+- Apply Tailwind classes to Headless UI components
+- Maintain accessibility features while customizing styles
+
+```typescript
+import { Dialog } from '@headlessui/react'
+
+function CustomDialog() {
+  return (
+    <Dialog className="relative z-50">
+      <div className="fixed inset-0 bg-black/30" />
+      <div className="fixed inset-0 flex items-center justify-center p-4">
+        <Dialog.Panel className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+          {/* ... */}
+        </Dialog.Panel>
+      </div>
+    </Dialog>
+  )
+}
+```
+
+## Typography
+
+### Text Sizing
+
+Use Tailwind's type scale consistently:
+
+```typescript
+// Text sizes
+<h1 className="text-4xl font-bold">Heading 1</h1>
+<h2 className="text-3xl font-semibold">Heading 2</h2>
+<h3 className="text-2xl font-medium">Heading 3</h3>
+<p className="text-base">Body text</p>
+<p className="text-sm text-muted-foreground">Small text</p>
+```
+
+### Font Weights
+
+- `font-thin`: 100
+- `font-light`: 300
+- `font-normal`: 400
+- `font-medium`: 500
+- `font-semibold`: 600
+- `font-bold`: 700
+- `font-extrabold`: 800
+
+### Text Colors
+
+- Use semantic color names from your theme
+- Use `text-muted-foreground` for secondary text
+- Use `text-destructive` for error states
+- Use `text-primary` for brand colors
+
+## Spacing
+
+### Consistent Spacing Scale
+
+Use Tailwind's spacing scale (0.25rem increments):
+
+- `gap-1` = 0.25rem
+- `gap-2` = 0.5rem
+- `gap-4` = 1rem
+- `gap-6` = 1.5rem
+- `gap-8` = 2rem
+- `gap-12` = 3rem
+
+### Padding and Margin
+
+```typescript
+// Padding
+<div className="p-4">Padding all sides</div>
+<div className="px-4 py-2">Padding horizontal and vertical</div>
+<div className="pt-4 pb-2">Padding top and bottom</div>
+
+// Margin
+<div className="mt-4 mb-2">Margin top and bottom</div>
+<div className="mx-auto">Center horizontally</div>
+```
+
+## Colors and Theming
+
+### Color Usage
+
+- Use semantic color tokens from your theme
+- Follow the `background` and `foreground` convention
+- Use opacity variants for overlays (`bg-black/30`)
+
+```typescript
+// Background colors
+<div className="bg-background">Main background</div>
+<div className="bg-primary">Primary color</div>
+<div className="bg-secondary">Secondary color</div>
+<div className="bg-destructive">Error/destructive</div>
+<div className="bg-muted">Muted background</div>
+
+// Text colors
+<p className="text-foreground">Main text</p>
+<p className="text-muted-foreground">Secondary text</p>
+<p className="text-primary">Primary text</p>
+```
+
+### Border Colors
+
+```typescript
+<div className="border border-border">Default border</div>
+<div className="border border-primary">Primary border</div>
+<div className="border border-destructive">Error border</div>
+```
+
+## Layout
+
+### Flexbox
+
+```typescript
+// Flex containers
+<div className="flex items-center justify-between gap-4">
+  {/* ... */}
+</div>
+
+// Flex direction
+<div className="flex flex-col md:flex-row">
+  {/* ... */}
+</div>
+
+// Flex wrapping
+<div className="flex flex-wrap gap-4">
+  {/* ... */}
+</div>
+```
+
+### Grid
+
+```typescript
+// Grid layout
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+  {/* ... */}
+</div>
+
+// Grid areas
+<div className="grid grid-cols-12 gap-4">
+  <div className="col-span-12 md:col-span-8">Main content</div>
+  <div className="col-span-12 md:col-span-4">Sidebar</div>
+</div>
+```
+
+## Shadows and Effects
+
+### Shadow Levels
+
+```typescript
+<div className="shadow-sm">Small shadow</div>
+<div className="shadow">Default shadow</div>
+<div className="shadow-md">Medium shadow</div>
+<div className="shadow-lg">Large shadow</div>
+<div className="shadow-xl">Extra large shadow</div>
+```
+
+### Hover and Focus States
+
+```typescript
+<button className="
+  bg-primary text-primary-foreground
+  hover:bg-primary/90
+  focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2
+  transition-colors
+">
+  Button
+</button>
+```
+
+## Transitions and Animations
+
+### Transition Utilities
+
+```typescript
+// Single property
+<div className="transition-colors">Color transitions</div>
+<div className="transition-opacity">Opacity transitions</div>
+<div className="transition-transform">Transform transitions</div>
+
+// Multiple properties
+<div className="transition-all duration-200 ease-in-out">
+  All properties transition
+</div>
+
+// Duration
+<div className="transition-colors duration-150">Fast</div>
+<div className="transition-colors duration-300">Default</div>
+<div className="transition-colors duration-500">Slow</div>
+```
+
+## Custom Utilities
+
+### Using `cn()` for Conditional Classes
+
+```typescript
+import { cn } from '@/lib/utils'
+
+function Button({ variant, className, ...props }) {
+  return (
+    <button
+      className={cn(
+        'base-button-classes',
+        variant === 'primary' && 'bg-primary text-primary-foreground',
+        variant === 'secondary' && 'bg-secondary text-secondary-foreground',
+        className
+      )}
+      {...props}
+    />
+  )
+}
+```
+
+## Design Tokens
+
+### Using Tailwind Config
+
+Define design tokens in `tailwind.config.ts`:
+
+```typescript
+// tailwind.config.ts
+export default {
+  theme: {
+    extend: {
+      colors: {
+        border: 'hsl(var(--border))',
+        background: 'hsl(var(--background))',
+        foreground: 'hsl(var(--foreground))',
+        primary: {
+          DEFAULT: 'hsl(var(--primary))',
+          foreground: 'hsl(var(--primary-foreground))',
+        },
+        // ... more colors
+      },
+      borderRadius: {
+        lg: 'var(--radius)',
+        md: 'calc(var(--radius) - 2px)',
+        sm: 'calc(var(--radius) - 4px)',
+      },
+    },
+  },
+}
+```
+
+## Accessibility
+
+### Focus States
+
+Always include visible focus states:
+
+```typescript
+<button className="
+  focus:outline-none
+  focus:ring-2
+  focus:ring-primary
+  focus:ring-offset-2
+  focus:ring-offset-background
+">
+  Accessible button
+</button>
+```
+
+### ARIA Attributes
+
+Combine Tailwind with proper ARIA attributes:
+
+```typescript
+<button
+  className="aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
+  aria-disabled={disabled}
+>
+  Button
+</button>
+```
+
+## Performance
+
+### Purge CSS
+
+Ensure Tailwind's purge configuration is set correctly:
+
+```typescript
+// tailwind.config.ts
+export default {
+  content: [
+    './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './components/**/*.{js,ts,jsx,tsx,mdx}',
+    './server/**/*.{js,ts,jsx,tsx,mdx}',
+  ],
+}
+```
+
+## Best Practices
+
+1. **Use utility classes**: Avoid custom CSS when possible
+2. **Consistent ordering**: Maintain consistent class order
+3. **Mobile-first**: Design for mobile, enhance for desktop
+4. **Semantic colors**: Use theme colors, not hardcoded values
+5. **Responsive design**: Test on multiple screen sizes
+6. **Accessibility**: Include focus states and ARIA attributes
+7. **Performance**: Let Tailwind purge unused styles
+8. **Component composition**: Build reusable styled components
+9. **Shadcn UI**: Leverage pre-built accessible components
+10. **Documentation**: Comment complex styling patterns
+
+## Resources
+
+- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
+- [Shadcn UI Documentation](https://ui.shadcn.com/)
+- [Headless UI Documentation](https://headlessui.com/)

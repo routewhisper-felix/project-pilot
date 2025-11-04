@@ -1,0 +1,264 @@
+---
+description: "Clean code principles and best practices for writing readable, maintainable code in ProjectPilot. Based on clean code principles by Robert C. Martin."
+globs: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"]
+alwaysApply: true
+---
+
+# Code Quality Principles
+
+Writing code is like giving a speech. If you use too many big words, you confuse your audience. Define every word, and you end up putting your audience to sleep. Similarly, when you write code, you shouldn't just focus on making it work. You should also aim to make it readable, understandable, and maintainable for future readers.
+
+As Martin Fowler puts it: "Anybody can write code that a computer can understand. Good programmers write code that humans can understand."
+
+## What Is Clean Code?
+
+Clean code is code that is easy to read, understand, and maintain. The goal is to create software that is not only functional but also readable, maintainable, and efficient throughout its lifecycle.
+
+## Why Clean Code Matters
+
+- **Readability and maintenance**: Clean code prioritizes clarity, making it faster to understand and modify
+- **Team collaboration**: Clear and consistent code facilitates communication and cooperation
+- **Debugging**: Well-structured code makes it easier to locate and resolve issues
+- **Quality and reliability**: Following established standards reduces the risk of introducing errors
+
+## Core Principles
+
+### 1. Avoid Hard-Coded Values
+
+Use named constants instead of hard-coded values. This improves clarity and makes it easier to modify the code.
+
+```typescript
+// Bad: Hard-coded value
+function calculateDiscount(price: number): number {
+  const discount = price * 0.1 // What does 0.1 mean?
+  return price - discount
+}
+
+// Good: Named constant
+const TEN_PERCENT_DISCOUNT = 0.1
+
+function calculateDiscount(price: number): number {
+  const discount = price * TEN_PERCENT_DISCOUNT
+  return price - discount
+}
+```
+
+### 2. Use Meaningful and Descriptive Names
+
+Choose names that reflect purpose and behavior. A name should tell you why it exists, what it does, and how it is used. If a name requires a comment, it doesn't reveal its intent.
+
+```typescript
+// Bad: Generic names
+function calculate(price: number, discount: number): number {
+  return price - discount
+}
+
+// Good: Descriptive names
+function calculateDiscountedPrice(
+  productPrice: number,
+  discountAmount: number
+): number {
+  return productPrice - discountAmount
+}
+```
+
+### 3. Use Comments Sparingly and Meaningfully
+
+Don't comment on obvious things. Use comments to explain the "why" behind specific actions, not the "what".
+
+```typescript
+// Bad: Redundant comment
+function getUserById(userId: string) {
+  // This function gets a user by id
+  return users.find(user => user.id === userId)
+}
+
+// Good: Meaningful comment explaining why
+function getUserById(userId: string) {
+  // Using find instead of filter for performance - we only need the first match
+  // and this avoids creating an array for single-item lookups
+  return users.find(user => user.id === userId)
+}
+```
+
+### 4. Write Short Functions That Do One Thing
+
+Follow the Single Responsibility Principle (SRP). Functions should have one purpose and perform it effectively.
+
+```typescript
+// Bad: Multiple responsibilities
+function processUserData(data: UserData) {
+  // Validate
+  if (!data.email || !data.name) {
+    throw new Error('Invalid data')
+  }
+  // Calculate
+  const score = data.points * 10 + data.bonus
+  // Format
+  return {
+    email: data.email.toLowerCase(),
+    name: data.name.trim(),
+    score: score.toFixed(2)
+  }
+}
+
+// Good: Single responsibility per function
+function validateUserData(data: UserData): void {
+  if (!data.email || !data.name) {
+    throw new Error('Invalid data')
+  }
+}
+
+function calculateUserScore(data: UserData): number {
+  return data.points * 10 + data.bonus
+}
+
+function formatUserData(data: UserData, score: number): FormattedUser {
+  return {
+    email: data.email.toLowerCase(),
+    name: data.name.trim(),
+    score: score.toFixed(2)
+  }
+}
+```
+
+### 5. Follow DRY (Don't Repeat Yourself)
+
+Avoid duplicating code. Reuse code using functions, classes, modules, or other abstractions.
+
+```typescript
+// Bad: Duplicated logic
+function calculateBookPrice(quantity: number, price: number): number {
+  return quantity * price
+}
+
+function calculateLaptopPrice(quantity: number, price: number): number {
+  return quantity * price
+}
+
+// Good: Reusable function
+function calculateProductPrice(
+  quantity: number,
+  unitPrice: number
+): number {
+  return quantity * unitPrice
+}
+```
+
+### 6. Follow Established Code Standards
+
+Follow language conventions and project-specific standards. For TypeScript/JavaScript:
+
+- Use camelCase for variables and functions
+- Use PascalCase for types, interfaces, and classes
+- Use UPPER_SNAKE_CASE for constants
+- Indent with 2 spaces
+- Use meaningful names
+- Follow project linting rules
+
+### 7. Encapsulate Nested Conditionals
+
+Extract complex conditional logic into well-named functions to improve readability.
+
+```typescript
+// Bad: Nested conditionals
+function calculateDiscount(productPrice: number): number {
+  let discountRate = 0
+  if (productPrice > 100) {
+    discountRate = 0.1
+  } else if (productPrice > 50) {
+    discountRate = 0.05
+  } else {
+    discountRate = 0
+  }
+  return productPrice * discountRate
+}
+
+// Good: Extracted logic
+function getDiscountRate(productPrice: number): number {
+  if (productPrice > 100) return 0.1
+  if (productPrice > 50) return 0.05
+  return 0
+}
+
+function calculateDiscount(productPrice: number): number {
+  const discountRate = getDiscountRate(productPrice)
+  return productPrice * discountRate
+}
+```
+
+### 8. Refactor Continuously
+
+Regularly review and refactor code to improve structure, readability, and maintainability. Always leave the codebase cleaner than you found it.
+
+### 9. Use Version Control
+
+Use version control (Git) to track changes, collaborate effectively, and maintain a safety net for refactoring.
+
+## TypeScript-Specific Best Practices
+
+### Type Safety
+
+- Avoid `any`; use `unknown` with type guards
+- Use explicit types for function parameters and return values
+- Leverage TypeScript's type inference where appropriate
+
+### Early Returns
+
+Use early returns to reduce nesting and improve readability.
+
+```typescript
+// Bad: Nested conditions
+function processUser(user: User | null): string {
+  if (user !== null) {
+    if (user.email) {
+      if (user.email.includes('@')) {
+        return user.email
+      }
+    }
+  }
+  return 'No email'
+}
+
+// Good: Early returns
+function processUser(user: User | null): string {
+  if (!user) return 'No email'
+  if (!user.email) return 'No email'
+  if (!user.email.includes('@')) return 'Invalid email'
+  return user.email
+}
+```
+
+## Component-Specific Practices
+
+### Component Composition
+
+- Keep components small and focused
+- Extract complex logic into custom hooks
+- Use composition over inheritance
+
+### Props and State
+
+- Use descriptive prop names
+- Type all props explicitly
+- Minimize component state
+- Prefer derived state over stored state
+
+## Best Practices Summary
+
+1. **Use named constants** instead of magic numbers or strings
+2. **Choose descriptive names** that reveal intent
+3. **Write small, focused functions** that do one thing
+4. **Avoid duplication** - extract reusable code
+5. **Follow established conventions** for your language and project
+6. **Extract complex logic** into well-named functions
+7. **Refactor continuously** to improve code quality
+8. **Use version control** for all code changes
+9. **Write self-documenting code** - code should explain itself
+10. **Consider the next developer** - write code that's easy to understand and modify
+
+## Resources
+
+- "Clean Code: A Handbook of Agile Software Craftsmanship" by Robert C. Martin
+- TypeScript Handbook: https://www.typescriptlang.org/docs/handbook/intro.html
+- JavaScript Style Guide: https://google.github.io/styleguide/jsguide.html

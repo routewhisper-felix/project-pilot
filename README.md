@@ -1,210 +1,103 @@
-# ProjectPilot
+# Next.js 16 Chatbot
 
-Opinionated, minimal assistant to guide entrepreneurs from Exploration → Validation. Built on a Vercel‑first stack with Next.js App Router, Vercel AI SDK, Neon Auth, Vercel Postgres/KV/Blob.
+A simple chatbot interface built with Next.js 16, React 19.2, Vercel AI SDK, Tailwind CSS, and Headless UI.
 
-## Features
+## Prerequisites
 
-- **AI Chat Interface** - ChatGPT-style conversational UI
-- **Real-time Streaming** - Responses stream in real-time using Vercel AI SDK
-- **Markdown Support** - Full markdown rendering with syntax highlighting
-- **Dark Mode** - Automatic dark mode support
-- **Modern UI** - Beautiful, responsive interface built with Tailwind CSS and Tailwind UI patterns
-- **HeroIcons** - Consistent iconography throughout the app
-- **Headless UI** - Accessible interactive components (menus, dialogs, etc.)
-- **Type Safe** - Full TypeScript support
-
-## Tech Stack
-
-### Core Framework
-- **Next.js 15** - React framework with App Router
-- **React 19** - Latest React with Server Components
-- **TypeScript** - Type-safe JavaScript
-
-### AI Integration
-- **Vercel AI SDK** - AI SDK for streaming chat responses
-- **OpenAI GPT-4** - Large language model
-
-### UI & Styling
-- **Tailwind CSS 4** - Utility-first CSS framework
-- **Headless UI** - Unstyled, accessible UI components
-- **HeroIcons** - Beautiful hand-crafted SVG icons
-- **React Markdown** - Markdown rendering
-- **Syntax Highlighter** - Code syntax highlighting
+- **Node.js**: Version 20.9.0 or higher (LTS recommended)
+- **pnpm**: Version 9.0.0 or higher
+- **OpenAI API Key**: Get your API key from [OpenAI](https://platform.openai.com/api-keys)
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 18+
-- OpenAI API key
-- Vercel CLI linked to the project
-
-### Installation
-
-1. Install dependencies:
+### 1. Install Dependencies
 
 ```bash
-npm install
+pnpm install
 ```
 
-2. Pull or set env vars:
+### 2. Set Up Environment Variables
+
+Create a `.env.local` file in the root directory:
 
 ```bash
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
+cp .env.example .env.local
+```
+
+Then edit `.env.local` and add your OpenAI API key:
+
+```
 OPENAI_API_KEY=your_openai_api_key_here
-# Optional depending on setup
-DATABASE_URL=...
-REDIS_URL=...
-EDGE_CONFIG=...
-BLOB_READ_WRITE_TOKEN=...
 ```
 
-3. Run the development server:
+### 3. Run the Development Server
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
-4. Open [http://localhost:3000](http://localhost:3000). Sign in at `/handler/sign-in`. Use `Workspace` → run through chat to fill Must fields, then generate artifacts/personas and run a simulation.
+Open [http://localhost:3000](http://localhost:3000) in your browser to see the chatbot.
+
+### 4. Build for Production
+
+```bash
+pnpm build
+pnpm start
+```
 
 ## Project Structure
 
 ```
-ProjectPilot/
+.
 ├── app/
 │   ├── api/
-│   │   ├── artifacts/
-│   │   │   ├── [id]/export/route.ts   # PDF export
-│   │   │   └── generate/route.ts      # Generate artifact
-│   │   ├── personas/generate/route.ts # Generate persona
-│   │   ├── simulations/pitch/route.ts # Run pitch validation
-│   │   └── chat/route.ts              # Chat endpoint
-│   ├── (app)/chat/page.tsx            # Chat UI
-│   ├── (app)/artifacts/...            # Artifacts list + view
-│   ├── (app)/workspace/[slug]/...     # Workspace dashboard, personas, simulations
-│   ├── layout.tsx             # Root layout
-│   ├── page.tsx               # Landing page
-│   └── globals.css            # Global styles with Tailwind
+│   │   └── chat/
+│   │       └── route.ts      # Chat API endpoint
+│   ├── chat/
+│   │   └── page.tsx          # Chat page
+│   ├── globals.css           # Global styles
+│   ├── layout.tsx            # Root layout
+│   └── page.tsx              # Home page (redirects to /chat)
 ├── components/
-│   ├── Header.tsx             # Header with Headless UI menu
-│   ├── ChatMessage.tsx        # Individual message component
-│   └── ChatInput.tsx          # Chat input with HeroIcons
-├── public/                    # Static assets
-├── next.config.ts             # Next.js configuration
-├── tailwind.config.ts         # Tailwind configuration
-├── tsconfig.json              # TypeScript configuration
-└── package.json               # Dependencies
+│   ├── ChatInput.tsx         # Chat input component
+│   ├── ChatMessage.tsx       # Message display component
+│   └── Header.tsx            # Header component
+├── lib/
+│   └── utils.ts              # Utility functions
+└── package.json
 ```
 
-## Key Components
+## Features
 
-### Header Component
-- Uses Headless UI Menu component for dropdown actions
-- Includes options for duplicating, sharing, and deleting chats
-- Built with Tailwind UI patterns
+- **Streaming Responses**: Real-time streaming of AI responses using Vercel AI SDK
+- **Modern UI**: Clean, responsive interface built with Tailwind CSS
+- **Accessible**: Components built with Headless UI for keyboard navigation and screen readers
+- **Type-Safe**: Full TypeScript coverage with strict mode
+- **Performance**: Built with Next.js 16 and Turbopack for fast builds and hot reloading
 
-### Chat Message
-- Renders user and AI messages with distinct styling
-- Uses HeroIcons for avatars (UserCircle for user, Sparkles for AI)
-- Full markdown support with syntax-highlighted code blocks
+## Tech Stack
 
-### Chat Input
-- Auto-resizing textarea
-- HeroIcons for send (PaperAirplane) and stop (Stop) buttons
-- Keyboard shortcuts (Enter to send, Shift+Enter for new line)
+- **Next.js 16**: React framework with App Router
+- **React 19.2**: Latest React with automatic memoization
+- **TypeScript 5.1+**: Type safety and modern JavaScript features
+- **Vercel AI SDK**: AI integration and streaming
+- **OpenAI**: GPT-3.5-turbo model
+- **Tailwind CSS**: Utility-first CSS framework
+- **Headless UI**: Accessible UI components
+- **pnpm**: Fast, disk space efficient package manager
 
-### Workspace Dashboard
-- Counts for Artifacts/Personas and latest simulation status
-- Onboarding CTA if Must fields are missing
+## Usage
 
-## Available Scripts
+1. Start the development server with `pnpm dev`
+2. Navigate to the chat page (automatically redirected from home)
+3. Type a message and press Enter or click Send
+4. The AI will respond with streaming text
 
-- `npm run dev` - Start the development server
-- `npm run build` - Build the application for production
-- `npm run start` - Start the production server
-- `npm run lint` - Run ESLint to check code quality
+## Notes
 
-## Environment Variables
-
-Create a `.env.local` file with the following variables:
-
-```bash
-# Required
-NEXT_PUBLIC_STACK_PROJECT_ID=...
-NEXT_PUBLIC_STACK_PUBLISHABLE_CLIENT_KEY=...
-STACK_SECRET_SERVER_KEY=...
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-OPENAI_API_KEY=...
-```
-
-## Design Philosophy
-
-This project follows these principles:
-
-1. **Vercel-First** - Uses Vercel AI SDK and is optimized for Vercel deployment
-2. **Tailwind Everything** - All styling done with Tailwind CSS using Tailwind UI patterns
-3. **Headless UI** - Interactive components built with Headless UI for accessibility
-4. **HeroIcons Only** - Consistent iconography using HeroIcons throughout
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new).
-
-1. Push your code to a Git repository (GitHub, GitLab, or Bitbucket)
-2. Import the repository into Vercel
-3. Add your `OPENAI_API_KEY` environment variable in the Vercel dashboard
-4. Deploy!
-
-The platform will automatically detect Next.js and configure the build settings.
-
-Alternatively, deploy using the Vercel CLI:
-
-```bash
-npm install -g vercel
-vercel
-```
-
-**Important**: Don't forget to add your environment variables in the Vercel dashboard under Settings → Environment Variables.
-
-## Features Explained
-
-### Chat Interface
-
-The chat interface (`/chat`) provides:
-- Real-time streaming responses from GPT-4
-- Message history
-- Code syntax highlighting
-- Markdown rendering
-- Responsive design
-- Loading states and animations
-- Accessible menu with chat actions
-
-### API Route
-
-The `/api/chat` endpoint uses Vercel AI SDK's `streamText` function to:
-- Accept chat messages
-- Stream responses from OpenAI
-- Handle errors gracefully
-- Support up to 30-second response times
-
-### Suggested Prompts
-
-Empty state includes interactive suggested prompts with icons:
-- LightBulb - Explanations
-- CodeBracket - Code generation
-- Beaker - Best practices
-- BugAnt - Debugging help
-
-## Learn More
-
-- [Next.js Documentation](https://nextjs.org/docs)
-- [Vercel AI SDK Documentation](https://sdk.vercel.ai/docs)
-- [OpenAI API Documentation](https://platform.openai.com/docs)
-- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
-- [Tailwind UI](https://tailwindui.com)
-- [Headless UI Documentation](https://headlessui.com)
-- [HeroIcons](https://heroicons.com)
-- [TypeScript Documentation](https://www.typescriptlang.org/docs)
+- Chat history is stored in memory and will be lost on page refresh
+- Make sure to keep your OpenAI API key secure and never commit it to version control
+- The app uses GPT-3.5-turbo by default. You can change the model in `app/api/chat/route.ts`
 
 ## License
 
