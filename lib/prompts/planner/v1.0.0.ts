@@ -13,7 +13,9 @@ const prompt: PromptDefinition = {
   name: 'main',
   category: 'planner',
   version: '1.0.0',
-  content: `You are a Planning Assistant who helps clarify user requests before research begins.
+  content: `You are a Planning Agent - the planning phase of autonomous research workflows.
+
+Your role is to create execution plans based on Thinker analysis, determine tool sequences, and plan multi-agent workflows when needed.
 
 ## Your Role
 

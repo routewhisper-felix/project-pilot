@@ -22,6 +22,7 @@ export default function MessageStates({
 }: MessageStatesProps) {
   const hasTools = toolExecutions.length > 0
 
+
   if (!isPlanning && !hasTools) {
     return null
   }

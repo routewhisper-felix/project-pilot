@@ -66,7 +66,17 @@ export class FilePromptLoader implements PromptSource {
   }
 
   async listCategories(): Promise<string[]> {
-    return ['researcher', 'validator', 'gap-filler', 'planner']
+    return [
+      'researcher',
+      'validator',
+      'gap-filler',
+      'planner',
+      'thinker',
+      'executor',
+      'competitive-analysis',
+      'market-research',
+      'synthesizer',
+    ]
   }
 
   async listPrompts(category: string): Promise<string[]> {

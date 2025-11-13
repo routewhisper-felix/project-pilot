@@ -4,7 +4,16 @@
 
 import type { z } from 'zod'
 
-export type AgentRole = 'researcher' | 'validator' | 'gap-filler' | 'planner'
+export type AgentRole =
+  | 'researcher'
+  | 'validator'
+  | 'gap-filler'
+  | 'planner'
+  | 'thinker'
+  | 'executor'
+  | 'competitive-analysis'
+  | 'market-research'
+  | 'synthesizer'
 
 export interface AgentConfig {
   role: AgentRole
@@ -50,6 +59,39 @@ export interface AgentContext {
   sessionId?: string
   userId?: string
   workspaceId?: string
+  metadata?: Record<string, unknown>
+}
+
+/**
+ * Represents a chain of agent calls
+ */
+export interface AgentChain {
+  id: string
+  agents: AgentInvocation[]
+  status: 'pending' | 'executing' | 'completed' | 'failed'
+  results?: AgentResponse[]
+  createdAt: number
+  completedAt?: number
+}
+
+/**
+ * Metadata for agent-to-agent calls
+ */
+export interface AgentInvocation {
+  agentRole: AgentRole
+  input: AgentMessage
+  context?: AgentContext
+  metadata?: Record<string, unknown>
+}
+
+/**
+ * Workflow context for multi-agent execution
+ */
+export interface WorkflowContext {
+  workflowId: string
+  currentPhase: 'think' | 'plan' | 'execute' | 'synthesize'
+  chain: AgentChain
+  sharedState: Record<string, unknown>
   metadata?: Record<string, unknown>
 }
 

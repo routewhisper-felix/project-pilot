@@ -1,14 +1,130 @@
 import { openai } from '@ai-sdk/openai'
-import { generateText } from 'ai'
+import { generateObject } from 'ai'
+import { z } from 'zod'
 
 interface Message {
   role: 'user' | 'assistant' | 'system'
   content: string
 }
 
+const suggestionsSchema = z.object({
+  suggestions: z
+    .array(z.string())
+    .min(2)
+    .max(4)
+    .describe('Array of 2-4 contextual user answer suggestions'),
+})
+
+type ConversationStage = 'early' | 'product-details' | 'target-market' | 'problem-solving' | 'deep-research'
+
+/**
+ * Detect conversation stage to provide better context for suggestions
+ */
+function detectConversationStage(messages: Message[]): ConversationStage {
+  const lastAssistantMessage = messages
+    .filter((msg) => msg.role === 'assistant')
+    .slice(-1)[0]
+  const lastAssistantContent = lastAssistantMessage?.content || ''
+  const lowerContent = lastAssistantContent.toLowerCase()
+
+  // Check for different question types
+  if (/target|audience|customer|demographic|who.*buy|who.*use/.test(lowerContent)) {
+    return 'target-market'
+  }
+  if (/challenge|problem|issue|pain|struggle|difficulty/.test(lowerContent)) {
+    return 'problem-solving'
+  }
+  if (/product|service|app|what.*build|what.*create/.test(lowerContent)) {
+    return 'product-details'
+  }
+  if (/research|analyze|investigate|study|market|competitive/.test(lowerContent)) {
+    return 'deep-research'
+  }
+
+  // Early stage if conversation is short
+  if (messages.filter((m) => m.role !== 'system').length <= 2) {
+    return 'early'
+  }
+
+  return 'early'
+}
+
+/**
+ * Get intelligent fallback suggestions based on conversation stage
+ */
+function getFallbackSuggestions(stage: ConversationStage, lastAssistantContent: string): string[] {
+  const lowerContent = lastAssistantContent.toLowerCase()
+
+  switch (stage) {
+    case 'product-details':
+      return [
+        'A fitness tracking app for beginners',
+        'A meal planning service with recipes',
+        'An AI-powered writing assistant',
+        'A plant care guide mobile app',
+      ]
+    case 'target-market':
+      return [
+        'Young adults aged 18-30',
+        'Busy professionals',
+        'Small business owners',
+        'Parents with young children',
+      ]
+    case 'problem-solving':
+      return [
+        'Finding customers',
+        'Pricing strategy',
+        'Marketing on a budget',
+        'Standing out from competitors',
+      ]
+    case 'deep-research':
+      return [
+        'Yes, help me research competitors',
+        'I need market size data',
+        'Find similar products',
+        'Analyze pricing strategies',
+      ]
+    case 'early':
+    default:
+      // Check if there's a product mentioned in conversation
+      const hasProduct = /product|app|service|business|idea|startup/.test(lowerContent)
+      if (hasProduct) {
+        return [
+          'A mobile app for fitness',
+          'A SaaS platform for teams',
+          'An e-commerce marketplace',
+          'A social networking app',
+        ]
+      }
+      return [
+        'A fitness app for beginners',
+        'A meal planning service',
+        'A productivity tool',
+        'A social marketplace',
+      ]
+  }
+}
+
+/**
+ * Extract the key question from assistant message
+ */
+function extractQuestion(content: string): string {
+  // Extract the last sentence that contains a question mark
+  const sentences = content.split(/[.!?]/).filter((s) => s.trim())
+  const question = sentences.find((s) => s.includes('?'))
+  if (question) {
+    return question.trim()
+  }
+  // If no question mark, return last sentence
+  if (sentences.length > 0) {
+    return sentences[sentences.length - 1].trim()
+  }
+  return content.substring(0, 200).trim()
+}
+
 /**
  * Generate contextual follow-up suggestions based on conversation history
- * Returns 2-4 concise, actionable suggestions
+ * Returns 2-4 concise, actionable suggestions that are user-like answers
  */
 export async function POST(req: Request) {
   try {
@@ -25,104 +141,159 @@ export async function POST(req: Request) {
       )
     }
 
-    // Create a focused prompt for generating suggestions
-    const conversationContext = messages
+    // Extract the last assistant message
+    const lastAssistantMessage = messages
+      .filter((msg) => msg.role === 'assistant')
+      .slice(-1)[0]
+
+    if (!lastAssistantMessage) {
+      return new Response(JSON.stringify({ suggestions: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+
+    const lastAssistantContent =
+      typeof lastAssistantMessage.content === 'string'
+        ? lastAssistantMessage.content
+        : ''
+
+    // Detect conversation stage
+    const stage = detectConversationStage(messages)
+
+    // Extract the key question
+    const question = extractQuestion(lastAssistantContent)
+
+    // Get recent conversation context (last 4 exchanges)
+    const recentMessages = messages
       .filter((msg) => msg.role !== 'system')
-      .map((msg) => `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`)
+      .slice(-8) // Last 8 messages (4 exchanges)
+      .map((msg) => {
+        const content =
+          typeof msg.content === 'string' ? msg.content : ''
+        return `${msg.role === 'user' ? 'User' : 'Assistant'}: ${content}`
+      })
       .join('\n\n')
 
-    const systemPrompt = `You generate natural follow-up suggestions that a USER would say in response to the assistant's message.
+    // Extract any product/business context mentioned by user
+    const userMessages = messages
+      .filter((msg) => msg.role === 'user')
+      .map((msg) => (typeof msg.content === 'string' ? msg.content : ''))
+      .join(' ')
+      .toLowerCase()
 
-CRITICAL: These are USER responses, not questions the chatbot would ask. Generate things a human would naturally say when replying to what the assistant just told them.
+    const hasProductMention = /product|app|service|business|idea|startup/.test(
+      userMessages
+    )
+    const hasIndustryMention = /healthcare|finance|education|tech|food|fitness/.test(
+      userMessages
+    )
 
-Generate 2-4 brief, natural responses that a user might say. They should:
-- Be things a USER would say (not questions the chatbot would ask)
-- Sound like natural human responses to what the assistant just said
-- Be conversational and casual—like talking to a friend
-- Be concise (maximum 8-10 words)
-- Make sense as a reply to the assistant's last message
+    // Build context-aware system prompt
+    const systemPrompt = `You generate realistic USER ANSWERS to questions the assistant asks.
 
-Examples of GOOD suggestions (what a user would say):
-- "I'm not sure where to start"
-- "How do I find my target customers?"
-- "That makes sense, what's next?"
-- "I'm struggling with pricing"
-- "Can you tell me more about that?"
-- "What should I focus on first?"
-- "I don't have a website yet"
-- "That sounds good, let's do it"
+CRITICAL: These are ANSWERS a USER would give, NOT assistant responses or questions.
 
-Examples of BAD suggestions (these are questions the chatbot would ask, not user responses):
-- "What's your biggest challenge right now?" ❌ (chatbot would ask this)
-- "Who are you trying to reach?" ❌ (chatbot would ask this)
-- "What are the next steps you would like to take?" ❌ (too formal, chatbot question)
+EXAMPLES:
+- Assistant asks "What's your product about?" → User answers: ["A fitness app for beginners", "A meal planning service", "An AI writing tool"]
+- Assistant asks "Who are you targeting?" → User answers: ["Young professionals", "Busy parents", "Small business owners"]
+- Assistant asks "What's your biggest challenge?" → User answers: ["Finding customers", "Pricing strategy", "Marketing budget"]
 
-Return ONLY a JSON array of strings, nothing else. Example format: ["How do I find them?", "What should I ask them?", "I'm not sure where to start"]`
+RULES:
+1. Generate 2-4 short, realistic user answers (2-8 words each)
+2. Make them contextually relevant to the conversation
+3. NEVER generate assistant phrases like "Sure", "Of course", "Yes, go ahead"
+4. If product context exists, make suggestions relevant to that domain
+5. Vary the suggestions to give diverse options`
 
-    const userPrompt = `Based on this conversation, generate 2-4 natural USER responses that make sense as replies to the assistant's last message:
+    // Build user prompt with context
+    const contextInfo = []
+    if (hasProductMention) {
+      contextInfo.push('The user has mentioned a product/business idea in the conversation.')
+    }
+    if (hasIndustryMention) {
+      contextInfo.push('Industry context has been mentioned.')
+    }
 
-${conversationContext}
+    const userPrompt = `The assistant just asked: "${question}"
 
-Generate suggestions that a user would naturally say in response to the assistant's message. These should be user responses, not questions the chatbot would ask.
+${contextInfo.length > 0 ? `Context: ${contextInfo.join(' ')}\n\n` : ''}Recent conversation:
+${recentMessages}
 
-Return a JSON array of suggestion strings.`
+Generate 2-4 realistic USER ANSWERS that directly respond to what the assistant asked.
+Make them diverse, relevant, and realistic - like things a real user would say.`
 
-    const result = await generateText({
-      model: openai('gpt-4o-mini'), // Fast and cost-effective for suggestions, but still good quality
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      temperature: 0.8, // Higher temperature for more natural, varied suggestions
-      maxTokens: 200,
-    })
-
-    // Parse the JSON response
-    let suggestions: string[] = []
     try {
-      const text = result.text.trim()
-      // Handle cases where the model might wrap the response in markdown code blocks
-      const jsonMatch = text.match(/\[[\s\S]*\]/)
-      if (jsonMatch) {
-        suggestions = JSON.parse(jsonMatch[0])
-      } else {
-        suggestions = JSON.parse(text)
-      }
-    } catch (parseError) {
-      console.error('Failed to parse suggestions:', parseError)
-      // Fallback: return default suggestions (user responses, not chatbot questions)
-      suggestions = [
-        'Tell me more about that',
-        'How do I get started?',
-        'What should I focus on first?',
+      const result = await generateObject({
+        model: openai('gpt-4o-mini'), // Use cost-effective model for suggestions
+        schema: suggestionsSchema,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.9, // Higher temperature for diverse, creative suggestions
+      })
+
+      let suggestions = result.object.suggestions
+
+      // Filter out assistant-style responses (safety net)
+      const assistantPhrases = [
+        'sure',
+        'of course',
+        'yes',
+        "i'm ready",
+        'ask away',
+        'go ahead',
+        'what would you like',
+        "what's your question",
+        'tell me more',
+        'can you',
+        'do you have',
+        'how does it work',
       ]
-    }
 
-    // Ensure we have 2-4 suggestions
-    if (suggestions.length > 4) {
-      suggestions = suggestions.slice(0, 4)
-    }
-    if (suggestions.length < 2) {
-      suggestions = [
-        ...suggestions,
-        'Tell me more about that',
-        'How do I get started?',
-      ].slice(0, 4)
-    }
+      suggestions = suggestions.filter((suggestion) => {
+        const lower = suggestion.toLowerCase()
+        return !assistantPhrases.some((phrase) => lower.includes(phrase))
+      })
 
-    return new Response(JSON.stringify({ suggestions }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })
+      // Ensure we have 2-4 suggestions
+      if (suggestions.length > 4) {
+        suggestions = suggestions.slice(0, 4)
+      }
+      if (suggestions.length < 2) {
+        // Use intelligent fallbacks based on conversation stage
+        const fallbacks = getFallbackSuggestions(stage, lastAssistantContent)
+        suggestions = [
+          ...suggestions,
+          ...fallbacks.filter((f) => !suggestions.includes(f)),
+        ].slice(0, 4)
+      }
+
+      return new Response(JSON.stringify({ suggestions }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    } catch (error) {
+      console.error('Failed to generate suggestions with generateObject:', error)
+      // Fallback to intelligent defaults
+      const fallbacks = getFallbackSuggestions(stage, lastAssistantContent)
+      return new Response(JSON.stringify({ suggestions: fallbacks.slice(0, 4) }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
   } catch (error) {
     console.error('Suggestions API error:', error)
+    // Return intelligent fallbacks on error
     return new Response(
-      JSON.stringify({ 
+      JSON.stringify({
         error: 'Failed to generate suggestions',
         suggestions: [
-          'Tell me more about that',
-          'How do I get started?',
-        ]
+          'A fitness app for beginners',
+          'A meal planning service',
+          'A productivity tool',
+        ],
       }),
       {
         status: 500,

@@ -464,5 +464,9 @@ export const webScraperTool: RegisteredTool = {
   parameters: webScraperSchema,
   category: 'research',
   execute: executeWebScraper,
+  metadata: {
+    // Web scraper makes external HTTP requests - should require approval for security
+    requiresApproval: true,
+  },
 }
 

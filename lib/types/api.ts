@@ -7,7 +7,14 @@ import type { VersionSelector } from './prompts'
 export interface ChatRequest {
   messages: Array<{
     role: 'user' | 'assistant' | 'system'
-    content: string
+    content?: string  // Legacy format
+    text?: string     // New format
+    parts?: Array<{   // v6 parts format
+      type: string
+      text?: string
+      [key: string]: unknown
+    }>
+    [key: string]: unknown // Allow additional properties
   }>
   agent?: string
   promptVersion?: string

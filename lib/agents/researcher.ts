@@ -7,11 +7,11 @@
 
 import { openai } from '@ai-sdk/openai'
 import { streamText, tool } from 'ai'
+import { z } from 'zod'
 import { BaseAgentImpl } from './base'
 import type { AgentConfig, AgentContext, AgentMessage, AgentResponse } from '@/lib/types/agents'
-import { getAllTools } from '@/lib/tools'
 import { loadResearcherPrompt } from '@/lib/prompts/researcher'
-import type { ToolExecutionResult } from '@/lib/types/tools'
+import { getToolsByCategory } from '@/lib/tools'
 
 export class DynamicProductResearcher extends BaseAgentImpl {
   private conversationHistory: AgentMessage[] = []
@@ -26,7 +26,11 @@ export class DynamicProductResearcher extends BaseAgentImpl {
     }
 
     // Get all available tools (research, validation, content)
-    const allTools = getAllTools()
+    const researchTools = getToolsByCategory('research')
+    const validationTools = getToolsByCategory('validation')
+    const contentTools = getToolsByCategory('content')
+    const allTools = [...researchTools, ...validationTools, ...contentTools]
+    
     const tools = allTools.map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -42,41 +46,6 @@ export class DynamicProductResearcher extends BaseAgentImpl {
     }
   }
 
-  /**
-   * Convert tool execution result to AI SDK format
-   */
-  private createToolDefinitions() {
-    const allTools = getAllTools()
-    const toolDefinitions: Record<string, ReturnType<typeof tool>> = {}
-
-      for (const toolDef of allTools) {
-        toolDefinitions[toolDef.name] = tool({
-          description: toolDef.description,
-          parameters: toolDef.parameters as any,
-          execute: async (args: unknown) => {
-            try {
-              const result = await toolDef.execute(args)
-              if (result && typeof result === 'object' && 'success' in result) {
-                const toolResult = result as ToolExecutionResult
-                if (!toolResult.success && toolResult.error) {
-                  // Return error in a way that AI SDK can handle
-                  // The error will be passed back to the model for retry or handling
-                  console.error(`Tool ${toolDef.name} execution failed:`, toolResult.error)
-                  throw new Error(`Tool execution failed: ${toolResult.error}`)
-                }
-                return toolResult.data
-              }
-              return result
-            } catch (error) {
-              console.error(`Error executing tool ${toolDef.name}:`, error)
-              throw error
-            }
-          },
-        })
-      }
-
-    return toolDefinitions
-  }
 
   /**
    * Convert messages to AI SDK format
@@ -261,29 +230,34 @@ export class DynamicProductResearcher extends BaseAgentImpl {
         },
       ]
 
-      // Create tool definitions
-      const tools = this.createToolDefinitions()
+      // TEMP isolation: single tool using ai.tool() with Zod schema (SDK-native conversion)
+      const zodCompetitiveAnalysis = z.object({
+        competitors: z.array(z.string()).describe('List of competitor names or brands'),
+        focus: z.enum(['offerings', 'messaging', 'sentiment', 'all']).default('all').describe('What aspect to focus on'),
+      })
+      // TEMP: Disable tools entirely to validate baseline streaming
+      console.log('[SERVER] TEMP: Sending no tools to validate baseline streaming')
 
-      // Use AI SDK streamText with tool calling
-      // This automatically streams via SSE and handles tool execution
-      // Tool calls and results are automatically included in the stream
-      // Using gpt-4o for better conversational quality and natural tone
+      // Use streamText with maxToolRoundtrips for automatic tool loop continuation
+      // This handles the Text → Tools → Text → Tools → ... loop automatically
+
       const result = await streamText({
         model: openai('gpt-4o'),
         messages: aiMessages,
-        tools,
-        temperature: this.config.temperature || 0.8, // Slightly higher for more natural variation
-        maxTokens: this.config.maxTokens || 2000,
-        maxToolRoundtrips: 10, // Allow extensive autonomous tool chains for thorough research (THINK → PLAN → EXECUTE)
+        tools: undefined,
+        temperature: this.config.temperature || 0.8,
+        maxTokens: this.config.maxTokens || 1500,
+        maxToolRoundtrips: 10, // Allow up to 10 steps for thorough research (THINK → PLAN → EXECUTE)
       })
-
+      
+      console.log('[SERVER] streamText created, returning toDataStreamResponse()')
+      
       // Return the streamable response
-      // The AI SDK's toDataStreamResponse() creates an SSE stream that:
-      // - Streams text chunks as they're generated
-      // - Streams tool calls when they're made
-      // - Streams tool results when tools complete
-      // - Is compatible with useChat from 'ai/react'
-      return result.toDataStreamResponse()
+      // streamText automatically handles the tool loop continuation
+      // Use toUIMessageStreamResponse for useChat compatibility
+      const response = result.toUIMessageStreamResponse()
+      console.log('[SERVER] Response created, headers:', Object.fromEntries(response.headers.entries()))
+      return response
     } catch (error) {
       console.error('Error in DynamicProductResearcher streamMessage:', error)
       // Return error response

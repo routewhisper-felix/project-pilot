@@ -24,11 +24,12 @@ export class PlannerAgent extends BaseAgentImpl {
       role: 'planner',
       name: 'Planner Agent',
       temperature: 0.7,
-      maxTokens: 500, // Short responses for questions
+      maxTokens: 1000, // Longer for execution plans
       ...config,
     }
 
-    // Planner doesn't need tools - just asks questions
+    // Planner can call other agents, so it may need agent chaining capabilities
+    // But it doesn't need direct tool access - it plans, doesn't execute
     super(defaultConfig, [])
   }
 
@@ -133,16 +134,22 @@ export class PlannerAgent extends BaseAgentImpl {
         },
       ]
 
-      // Generate streaming response
+      // Generate streaming response with function-style tools (none for planner by default)
+      const functionTools = this.createFunctionToolSchemas(this.tools, {
+        conversationLength: this.conversationHistory.length,
+        agentRole: this.config.role,
+        metadata: context.metadata,
+      })
       const result = await streamText({
         model: openai('gpt-4o'),
         messages: aiMessages,
+        tools: functionTools.length > 0 ? functionTools : undefined,
         temperature: this.config.temperature || 0.7,
         maxTokens: this.config.maxTokens || 500,
       })
 
       // Return the streamable response
-      return result.toDataStreamResponse()
+      return result.toUIMessageStreamResponse()
     } catch (error) {
       console.error('Error in PlannerAgent streamMessage:', error)
       return new Response(

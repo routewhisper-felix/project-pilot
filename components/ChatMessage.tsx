@@ -32,9 +32,17 @@ export default function ChatMessage({
   isStreaming = false,
 }: ChatMessageProps) {
   const isUser = role === 'user'
-  const showSuggestions = !isUser && suggestions.length > 0 && !isStreaming
   const hasContent = content.trim().length > 0
+  // Always show tool indicators when tools exist (for UX - shows what was done)
+  // Show planning indicator if planning and no content yet
+  // Keep tool indicators visible even after content arrives (completed state)
   const showStates = !isUser && (isPlanning || toolExecutions.length > 0)
+  // Hide suggestions when there are active thinking indicators or tool executions
+  const showSuggestions = !isUser && suggestions.length > 0 && !isStreaming && !showStates
+
+  if (toolExecutions.length > 0) {
+    console.log('[CLIENT] Rendering message with', toolExecutions.length, 'tools:', toolExecutions.map(e => e.name).join(', '))
+  }
 
   return (
     <Transition
@@ -49,14 +57,6 @@ export default function ChatMessage({
           isUser ? 'items-end' : 'items-start'
         } mb-4`}
       >
-        {showStates && (
-          <div className="max-w-[80%] mb-2">
-            <MessageStates
-              isPlanning={isPlanning && !hasContent}
-              toolExecutions={toolExecutions}
-            />
-          </div>
-        )}
         {hasContent && (
           <div
             className={`max-w-[80%] rounded-lg px-4 py-2 shadow-sm ${
@@ -116,6 +116,14 @@ export default function ChatMessage({
                 </ReactMarkdown>
               </div>
             )}
+          </div>
+        )}
+        {showStates && (
+          <div className="max-w-[80%] mt-2">
+            <MessageStates
+              isPlanning={isPlanning && !hasContent}
+              toolExecutions={toolExecutions}
+            />
           </div>
         )}
         {showSuggestions && (

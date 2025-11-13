@@ -2,10 +2,11 @@
  * Agent Orchestration Logic
  * 
  * Determines which agent to use based on conversation state and needs.
- * Planner agent is used when clarification is needed, Researcher when ready to proceed.
+ * Supports both single agent routing and multi-agent workflows.
  */
 
-import type { AgentRole } from '@/lib/types/agents'
+import type { AgentRole, AgentChain, WorkflowContext, AgentContext, AgentResponse } from '@/lib/types/agents'
+import { determineWorkflow, executeWorkflow } from './workflow'
 
 interface ConversationState {
   hasProductInfo?: boolean
@@ -33,9 +34,23 @@ export function determineAgent(
   }
 
   // Extract information from conversation
-  const lastUserMessage = messages
-    .filter((m) => m.role === 'user')
-    .pop()?.content.toLowerCase() || ''
+  // Handle both old format (content) and new format (text/parts)
+  const lastUserMsg = messages.filter((m) => m.role === 'user').pop()
+  const lastUserMessage = (() => {
+    if (!lastUserMsg) return ''
+    const msgAny = lastUserMsg as any
+    // Check for v6 parts format
+    if (msgAny.parts && Array.isArray(msgAny.parts)) {
+      const textParts = msgAny.parts.filter((p: any) => p.type === 'text')
+      return textParts.map((p: any) => p.text || '').join('').toLowerCase()
+    }
+    // Check for text property (new format)
+    if (msgAny.text) {
+      return msgAny.text.toLowerCase()
+    }
+    // Fallback to content (legacy format)
+    return (msgAny.content || '').toLowerCase()
+  })()
 
   // Check for indicators of a larger/comprehensive research request
   const isComprehensiveResearch = 
@@ -64,6 +79,70 @@ export function determineAgent(
   // Default to researcher for all other cases
   // Suggestion bubbles will handle clarification needs
   return 'researcher'
+}
+
+/**
+ * Determine agent chain for multi-agent workflows
+ */
+export function determineAgentChain(
+  messages: Array<{ role: string; content: string }>,
+  context?: { metadata?: Record<string, unknown> }
+): AgentRole[] {
+  // Handle both old format (content) and new format (text/parts)
+  const lastUserMsg = messages.filter((m) => m.role === 'user').pop()
+  const lastUserMessage = (() => {
+    if (!lastUserMsg) return ''
+    const msgAny = lastUserMsg as any
+    // Check for v6 parts format
+    if (msgAny.parts && Array.isArray(msgAny.parts)) {
+      const textParts = msgAny.parts.filter((p: any) => p.type === 'text')
+      return textParts.map((p: any) => p.text || '').join('')
+    }
+    // Check for text property (new format)
+    if (msgAny.text) {
+      return msgAny.text
+    }
+    // Fallback to content (legacy format)
+    return msgAny.content || ''
+  })()
+
+  return determineWorkflow(lastUserMessage, context as any)
+}
+
+/**
+ * Route to specialized agent based on research needs
+ */
+export function routeToSpecializedAgent(
+  researchType: 'competitive' | 'market' | 'comprehensive',
+  context?: AgentContext
+): AgentRole {
+  switch (researchType) {
+    case 'competitive':
+      return 'competitive-analysis'
+    case 'market':
+      return 'market-research'
+    case 'comprehensive':
+      // For comprehensive research, use orchestrator to determine workflow
+      return 'researcher' // Fallback, but workflow should handle this
+    default:
+      return 'researcher'
+  }
+}
+
+/**
+ * Execute agent chain
+ */
+export async function executeAgentChain(
+  chain: AgentRole[],
+  message: { role: string; content: string },
+  context?: AgentContext
+): Promise<AgentResponse[]> {
+  const agentMessage = {
+    role: message.role as 'user' | 'assistant',
+    content: message.content,
+  }
+
+  return await executeWorkflow(chain, agentMessage, context || {})
 }
 
 /**

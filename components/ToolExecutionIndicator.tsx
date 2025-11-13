@@ -34,6 +34,7 @@ export default function ToolExecutionIndicator({
 }: ToolExecutionIndicatorProps) {
   const displayName = getToolDisplayName(toolName)
 
+
   return (
     <Transition
       show={true}
@@ -43,15 +44,23 @@ export default function ToolExecutionIndicator({
     >
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         {status === 'executing' && (
-          <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></div>
+          <>
+            <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></div>
+            <span>{displayName}...</span>
+          </>
         )}
         {status === 'completed' && (
-          <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
+          <>
+            <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
+            <span>{displayName}</span>
+          </>
         )}
         {status === 'error' && (
-          <div className="w-1.5 h-1.5 rounded-full bg-destructive"></div>
+          <>
+            <div className="w-1.5 h-1.5 rounded-full bg-destructive"></div>
+            <span>{displayName} (error)</span>
+          </>
         )}
-        <span>{displayName}...</span>
       </div>
     </Transition>
   )
