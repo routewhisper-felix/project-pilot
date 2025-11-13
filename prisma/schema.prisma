@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // or "mongodb" for NoSQL, "sqlite" for local dev
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String?    @unique
+  name      String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  
+  businesses Business[]
+  
+  @@map("users")
+}
+
+model Business {
+  id                 String    @id @default(cuid())
+  userId             String
+  name               String
+  description        String?
+  wizardData         Json?     // MustFields as JSON
+  wizardCompleted    Boolean   @default(false)
+  wizardCompletedAt  DateTime?
+  overviewEnhancedData Json?   // Field-level enhanced data with hashes
+  overviewLayout     Json?     // LLM-generated layout specification
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  modules BusinessModule[]
+  
+  @@index([userId])
+  @@map("businesses")
+}
+
+model BusinessModule {
+  id        String   @id @default(cuid())
+  businessId String
+  type      String   // ModuleType: 'persona-generation', 'brand-tone-guide', etc.
+  data      Json     // ModuleData as JSON
+  status    String   @default("pending") // ModuleStatus: 'pending', 'in-progress', 'completed', 'error'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  
+  @@index([businessId])
+  @@index([type])
+  @@map("business_modules")
+}
+
