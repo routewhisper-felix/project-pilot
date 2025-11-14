@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import type { ExportQualityLevel } from '@/lib/business/export/types'
-import { QUALITY_LEVEL_CONFIG } from '@/lib/business/export/types'
+import { QUALITY_LEVEL_CONFIG, DISABLED_QUALITY_LEVELS } from '@/lib/business/export/types'
 
 interface ExportQualityDropdownProps {
   selectedQuality: ExportQualityLevel
@@ -147,23 +147,28 @@ export default function ExportQualityDropdown({
             {qualityLevels.map((quality) => {
               const config = QUALITY_LEVEL_CONFIG[quality]
               const qualityLabel = quality.charAt(0).toUpperCase() + quality.slice(1)
+              const isDisabled = DISABLED_QUALITY_LEVELS.includes(quality)
 
               return (
                 <button
                   key={quality}
                   type="button"
-                  onClick={() => handleQualitySelect(quality)}
-                  className="w-full text-left px-4 py-3 rounded-lg transition-all duration-200 border-2 border-transparent hover:border-primary/50 hover:bg-muted/50"
+                  onClick={() => !isDisabled && handleQualitySelect(quality)}
+                  disabled={isDisabled}
+                  className={`w-full text-left px-4 py-3 rounded-lg transition-all duration-200 border-2 ${
+                    isDisabled
+                      ? 'border-transparent opacity-50 cursor-not-allowed'
+                      : 'border-transparent hover:border-primary/50 hover:bg-muted/50'
+                  }`}
                 >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-foreground">
+                  <div className="mb-1">
+                    <span className={`font-semibold ${isDisabled ? 'text-muted-foreground' : 'text-foreground'}`}>
                       {qualityLabel}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">{config.description}</span>
-                    <span className="font-medium text-muted-foreground">
-                      {config.estimatedTime}
+                  <div className="text-sm">
+                    <span className={isDisabled ? 'text-muted-foreground/70' : 'text-muted-foreground'}>
+                      {config.description}
                     </span>
                   </div>
                 </button>

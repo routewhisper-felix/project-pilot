@@ -54,25 +54,6 @@ export default function ModuleManager({
     }
   }
 
-  const getStatusBadge = (status: ModuleStatus) => {
-    const statusConfig = {
-      pending: { color: 'bg-warning/20 text-warning', icon: '⏳', label: 'Pending' },
-      'in-progress': { color: 'bg-primary/20 text-primary', icon: '🔄', label: 'In Progress' },
-      completed: { color: 'bg-success/20 text-success', icon: '✓', label: 'Completed' },
-      error: { color: 'bg-destructive/20 text-destructive', icon: '⚠', label: 'Error' },
-    }
-
-    const config = statusConfig[status] || statusConfig.pending
-
-    return (
-      <span
-        className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${config.color} border-current/30`}
-      >
-        <span>{config.icon}</span>
-        <span>{config.label}</span>
-      </span>
-    )
-  }
 
   return (
     <div className="space-y-8">
@@ -106,15 +87,14 @@ export default function ModuleManager({
                   <div className="absolute inset-0 bg-gradient-brand-subtle opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
                   <div className="relative z-10">
-                    {/* Icon and Status */}
-                    <div className="mb-4 flex items-start justify-between">
+                    {/* Icon */}
+                    <div className="mb-4">
                       <div className="relative">
                         <div className="absolute inset-0 rounded-xl bg-gradient-brand opacity-20 blur-lg" />
                         <div className="relative flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-brand shadow-glow text-3xl">
                           {moduleDef.icon || '📦'}
                         </div>
                       </div>
-                      {existingModule && getStatusBadge(existingModule.status)}
                     </div>
 
                     {/* Name */}

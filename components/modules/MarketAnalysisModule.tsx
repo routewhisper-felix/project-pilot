@@ -1,15 +1,6 @@
 'use client'
 
-import type { BusinessModule } from '@/lib/storage/types'
-import type { Business } from '@/lib/storage/types'
-import type { ModuleData, ModuleStatus } from '@/lib/modules/types'
-
-interface MarketAnalysisModuleProps {
-  module: BusinessModule
-  business: Business
-  onUpdate?: (moduleId: string, data: ModuleData) => Promise<void>
-  onStatusChange?: (moduleId: string, status: ModuleStatus) => Promise<void>
-}
+import type { ModuleComponentProps } from '@/lib/modules/types'
 
 interface MarketAnalysisData {
   targetMarket?: string
@@ -23,7 +14,7 @@ export default function MarketAnalysisModule({
   business,
   onUpdate,
   onStatusChange,
-}: MarketAnalysisModuleProps) {
+}: ModuleComponentProps) {
   const data = module.data as MarketAnalysisData | undefined
 
   if (module.status === 'pending' || module.status === 'in-progress') {

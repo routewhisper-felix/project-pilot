@@ -1,15 +1,6 @@
 'use client'
 
-import type { BusinessModule } from '@/lib/storage/types'
-import type { Business } from '@/lib/storage/types'
-import type { ModuleData, ModuleStatus } from '@/lib/modules/types'
-
-interface PersonaGenerationModuleProps {
-  module: BusinessModule
-  business: Business
-  onUpdate?: (moduleId: string, data: ModuleData) => Promise<void>
-  onStatusChange?: (moduleId: string, status: ModuleStatus) => Promise<void>
-}
+import type { ModuleComponentProps } from '@/lib/modules/types'
 
 interface Persona {
   name: string
@@ -24,7 +15,7 @@ export default function PersonaGenerationModule({
   business,
   onUpdate,
   onStatusChange,
-}: PersonaGenerationModuleProps) {
+}: ModuleComponentProps) {
   const data = module.data as { personas?: Persona[] } | undefined
   const personas = data?.personas || []
 

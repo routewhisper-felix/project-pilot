@@ -5,54 +5,235 @@
  */
 
 import { z } from 'zod'
+import type { ExportQualityLevel } from '@/lib/business/export/types'
+import { MODULE_DEFINITIONS as DEFINITIONS } from './definitions'
 
-export type ModuleType = 'persona-generation' | 'brand-tone-guide' | 'market-analysis' | string
+export type ModuleType = 'business-summary' | 'persona-generation' | 'brand-tone-guide' | 'market-analysis' | string
 
 export type ModuleStatus = 'pending' | 'in-progress' | 'completed' | 'error'
 
-export type ModuleData = Record<string, unknown>
+/**
+ * Base module data type
+ */
+export interface BaseModuleData {
+  createdAt?: string
+  updatedAt?: string
+}
 
 /**
- * Base schema for all module data
- * Individual modules can extend this with specific fields
+ * Business Summary module data
  */
-const baseModuleDataSchema = z.object({
-  createdAt: z.string().optional(),
-  updatedAt: z.string().optional(),
-})
+export interface BusinessSummaryData extends BaseModuleData {
+  summary?: string
+  keyPoints?: string[]
+  nextSteps?: string[]
+  documentUrl?: string
+}
 
 /**
- * Schema for persona generation module data
+ * Persona Generation module data
  */
-const personaGenerationSchema = baseModuleDataSchema.extend({
-  personas: z.array(z.object({
-    name: z.string(),
-    age: z.number().optional(),
-    occupation: z.string().optional(),
-    goals: z.array(z.string()).optional(),
-    painPoints: z.array(z.string()).optional(),
-  })).optional(),
-})
+export interface PersonaGenerationData extends BaseModuleData {
+  personas?: Array<{
+    name: string
+    age?: number
+    occupation?: string
+    goals?: string[]
+    painPoints?: string[]
+  }>
+}
 
 /**
- * Schema for brand tone guide module data
+ * Brand Tone Guide module data
  */
-const brandToneGuideSchema = baseModuleDataSchema.extend({
-  brandValues: z.array(z.string()).optional(),
-  tone: z.string().optional(),
-  voice: z.string().optional(),
-  guidelines: z.string().optional(),
-})
+export interface BrandToneGuideData extends BaseModuleData {
+  qualityLevel?: ExportQualityLevel
+  metadata?: {
+    brand?: string
+    version?: string
+    date?: string
+    owners?: string[]
+    audiences?: string[]
+  }
+  coreVoice?: {
+    oneSentence?: string
+    pillars?: string[]
+    proofAnchors?: string[]
+  }
+  toneMix?: {
+    default?: Record<string, number>
+    channels?: Array<{
+      channel: string
+      toneMix: Record<string, number>
+      notes?: string
+    }>
+  }
+  audienceTuning?: Array<{
+    persona: string
+    needs?: string
+    toneShift?: string
+    examplePhrases?: string[]
+  }>
+  voiceTraits?: Array<{
+    trait: string
+    do: string
+    dont: string
+  }>
+  lexicon?: {
+    prefer?: string[]
+    avoid?: string[]
+    signaturePhrases?: string[]
+    valueFrames?: string[]
+  }
+  styleMechanics?: {
+    person?: string
+    tense?: string
+    sentenceLength?: string
+    headlines?: string
+    numbers?: string
+    jargon?: string
+    formatting?: string
+    accessibility?: string
+    localization?: string
+  }
+  toneShifts?: Array<{
+    situation: string
+    useMore: string
+    useLess: string
+    example?: string
+  }>
+  examples?: Array<{
+    before: string
+    after: string
+  }>
+  microcopy?: {
+    buttons?: string[]
+    emptyStates?: string[]
+    helpText?: string[]
+    errorTone?: string
+    successToast?: string
+  }
+  governance?: {
+    approvals?: string[]
+    updateCadence?: string
+    qualityChecks?: string[]
+    trainingSet?: string
+  }
+  implementationNotes?: string
+  guide?: string // Full markdown guide document
+  // Legacy fields for backward compatibility
+  brandValues?: string[]
+  tone?: string
+  voice?: string
+  guidelines?: string
+}
 
 /**
- * Schema for market analysis module data
+ * Market Analysis module data
  */
-const marketAnalysisSchema = baseModuleDataSchema.extend({
-  targetMarket: z.string().optional(),
-  competitors: z.array(z.string()).optional(),
-  marketSize: z.string().optional(),
-  trends: z.array(z.string()).optional(),
-})
+export interface MarketAnalysisData extends BaseModuleData {
+  targetMarket?: string
+  competitors?: string[]
+  marketSize?: string
+  trends?: string[]
+}
+
+/**
+ * Discriminated union of all module data types
+ */
+export type ModuleData =
+  | ({ type: 'business-summary' } & BusinessSummaryData)
+  | ({ type: 'persona-generation' } & PersonaGenerationData)
+  | ({ type: 'brand-tone-guide' } & BrandToneGuideData)
+  | ({ type: 'market-analysis' } & MarketAnalysisData)
+  | ({ type: string } & Record<string, unknown>)
+
+/**
+ * Type guard for Business Summary data
+ * 
+ * Checks if the provided data matches the BusinessSummaryData interface structure.
+ * Validates presence of at least one characteristic field.
+ * 
+ * @param data - The data to check
+ * @returns True if data is BusinessSummaryData
+ */
+export function isBusinessSummaryData(data: unknown): data is BusinessSummaryData {
+  if (typeof data !== 'object' || data === null) {
+    return false
+  }
+
+  const obj = data as Record<string, unknown>
+  return (
+    'summary' in obj ||
+    ('keyPoints' in obj && Array.isArray(obj.keyPoints)) ||
+    ('nextSteps' in obj && Array.isArray(obj.nextSteps)) ||
+    ('documentUrl' in obj && typeof obj.documentUrl === 'string')
+  )
+}
+
+/**
+ * Type guard for Brand Tone Guide data
+ * 
+ * Checks if the provided data matches the BrandToneGuideData interface structure.
+ * Validates presence of at least one characteristic field.
+ * 
+ * @param data - The data to check
+ * @returns True if data is BrandToneGuideData
+ */
+export function isBrandToneGuideData(data: unknown): data is BrandToneGuideData {
+  if (typeof data !== 'object' || data === null) {
+    return false
+  }
+
+  const obj = data as Record<string, unknown>
+  return (
+    ('guide' in obj && typeof obj.guide === 'string') ||
+    ('qualityLevel' in obj && typeof obj.qualityLevel === 'string') ||
+    ('metadata' in obj && typeof obj.metadata === 'object') ||
+    ('coreVoice' in obj && typeof obj.coreVoice === 'object')
+  )
+}
+
+/**
+ * Type guard for Persona Generation data
+ * 
+ * Checks if the provided data matches the PersonaGenerationData interface structure.
+ * Validates presence of personas array.
+ * 
+ * @param data - The data to check
+ * @returns True if data is PersonaGenerationData
+ */
+export function isPersonaGenerationData(data: unknown): data is PersonaGenerationData {
+  if (typeof data !== 'object' || data === null) {
+    return false
+  }
+
+  const obj = data as Record<string, unknown>
+  return 'personas' in obj && Array.isArray(obj.personas)
+}
+
+/**
+ * Type guard for Market Analysis data
+ * 
+ * Checks if the provided data matches the MarketAnalysisData interface structure.
+ * Validates presence of at least one characteristic field.
+ * 
+ * @param data - The data to check
+ * @returns True if data is MarketAnalysisData
+ */
+export function isMarketAnalysisData(data: unknown): data is MarketAnalysisData {
+  if (typeof data !== 'object' || data === null) {
+    return false
+  }
+
+  const obj = data as Record<string, unknown>
+  return (
+    ('targetMarket' in obj && typeof obj.targetMarket === 'string') ||
+    ('competitors' in obj && Array.isArray(obj.competitors)) ||
+    ('marketSize' in obj && typeof obj.marketSize === 'string') ||
+    ('trends' in obj && Array.isArray(obj.trends))
+  )
+}
 
 export interface ModuleDefinition {
   type: ModuleType
@@ -63,33 +244,20 @@ export interface ModuleDefinition {
   category?: string
 }
 
-// Module definitions for known modules
-export const MODULE_DEFINITIONS: Partial<Record<ModuleType, ModuleDefinition>> = {
-  'persona-generation': {
-    type: 'persona-generation',
-    name: 'Persona Generation',
-    description: 'Generate detailed customer personas based on your business information',
-    schema: personaGenerationSchema,
-    icon: '👤',
-    category: 'Customer',
-  },
-  'brand-tone-guide': {
-    type: 'brand-tone-guide',
-    name: 'Brand & Tone Guide',
-    description: 'Create a comprehensive brand and tone guide for your business',
-    schema: brandToneGuideSchema,
-    icon: '🎨',
-    category: 'Brand',
-  },
-  'market-analysis': {
-    type: 'market-analysis',
-    name: 'Market Analysis',
-    description: 'Analyze your target market and competitive landscape',
-    schema: marketAnalysisSchema,
-    icon: '📊',
-    category: 'Market',
-  },
+/**
+ * Props interface for module components
+ * 
+ * All module components should use this interface to ensure consistency.
+ */
+export interface ModuleComponentProps {
+  module: import('@/lib/storage/types').BusinessModule
+  business: import('@/lib/storage/types').Business
+  onUpdate?: (moduleId: string, data: ModuleData) => Promise<void>
+  onStatusChange?: (moduleId: string, status: ModuleStatus) => Promise<void>
 }
+
+// Re-export module definitions
+export const MODULE_DEFINITIONS = DEFINITIONS
 
 /**
  * Get module definition by type

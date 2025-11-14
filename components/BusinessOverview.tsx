@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import type { Business, BusinessModule } from '@/lib/storage/types'
 import type { MustFields } from '@/lib/wizard/templates'
@@ -12,17 +12,18 @@ import ModuleManager from './ModuleManager'
 import OverviewDashboard from './overview/OverviewDashboard'
 import { getModuleDefinition } from '@/lib/modules/types'
 import type { ModuleType, ModuleData, ModuleStatus } from '@/lib/modules/types'
-import type { CachedEnhancedData, CachedLayout, BusinessNameEnhanced } from '@/lib/overview/types'
-import { getCachedFieldData } from '@/lib/overview/cache'
+import type { CachedEnhancedData, CachedLayout } from '@/lib/overview/types'
 import ExportQualityDropdown from './ExportQualityDropdown'
 import type { ExportQualityLevel } from '@/lib/business/export/types'
+import { logger } from '@/lib/errors/logger'
 
 interface BusinessOverviewProps {
   business: Business
   modules: BusinessModule[]
-  onModuleAdd?: (moduleType: ModuleType) => Promise<void>
+  onModuleAdd?: (moduleType: ModuleType, qualityLevel?: ExportQualityLevel) => Promise<void>
   onModuleUpdate?: (moduleId: string, data: ModuleData) => Promise<void>
   onModuleStatusChange?: (moduleId: string, status: ModuleStatus) => Promise<void>
+  onModuleDelete?: (moduleId: string) => Promise<void>
 }
 
 const stepIcons: Record<keyof MustFields, string> = {
@@ -39,6 +40,7 @@ export default function BusinessOverview({
   onModuleAdd,
   onModuleUpdate,
   onModuleStatusChange,
+  onModuleDelete,
 }: BusinessOverviewProps) {
   const wizardData = business.wizardData as MustFields | null
 
@@ -57,6 +59,60 @@ export default function BusinessOverview({
   const allTabs = [overviewTab, ...moduleTabs]
 
   const [activeTabId, setActiveTabId] = useState<string>(overviewTab.id)
+
+  // Store previous modules count to detect new additions
+  const prevModulesCountRef = useRef(modules.length)
+
+  // Listen for module added events to switch to new tab
+  useEffect(() => {
+    const handleModuleAdded = (event: CustomEvent<{ moduleId: string }>) => {
+      // Wait a bit for modules prop to update
+      setTimeout(() => {
+        setActiveTabId(event.detail.moduleId)
+      }, 150)
+    }
+
+    window.addEventListener('module-added', handleModuleAdded as EventListener)
+    return () => {
+      window.removeEventListener('module-added', handleModuleAdded as EventListener)
+    }
+  }, [])
+
+  // Update active tab when modules change (new module added or deleted)
+  useEffect(() => {
+    // Detect when a new module is added
+    if (modules.length > prevModulesCountRef.current) {
+      const latestModule = modules[modules.length - 1]
+      
+      // Switch to the new module tab
+      if (latestModule.type === 'brand-tone-guide') {
+        setActiveTabId(latestModule.id)
+      }
+      prevModulesCountRef.current = modules.length
+    } else if (modules.length < prevModulesCountRef.current) {
+      // Module was deleted - switch to overview if active tab was deleted
+      if (!allTabs.find(tab => tab.id === activeTabId)) {
+        setActiveTabId(overviewTab.id)
+      }
+      prevModulesCountRef.current = modules.length
+    }
+  }, [modules, allTabs, activeTabId])
+
+  // Listen for module deleted events
+  useEffect(() => {
+    const handleModuleDeleted = (event: CustomEvent<{ moduleId: string }>) => {
+      // Switch to overview if deleted module was active
+      if (activeTabId === event.detail.moduleId) {
+        setActiveTabId(overviewTab.id)
+      }
+    }
+
+    window.addEventListener('module-deleted', handleModuleDeleted as EventListener)
+    return () => {
+      window.removeEventListener('module-deleted', handleModuleDeleted as EventListener)
+    }
+  }, [activeTabId])
+
   const [showModuleManager, setShowModuleManager] = useState(false)
   const [enhancedData, setEnhancedData] = useState<CachedEnhancedData | null>(
     (business.overviewEnhancedData as CachedEnhancedData) || null
@@ -118,21 +174,9 @@ export default function BusinessOverview({
       
       // If we have valid cached data for all fields and layout, skip API call
       if (fieldsNeedingRegen.length === 0 && !needsLayout && currentEnhancedData && currentLayout) {
-        console.log('Using cached enhanced data - no API call needed', {
-          fieldsNeedingRegen: fieldsNeedingRegen.length,
-          needsLayout,
-          hasEnhancedData: !!currentEnhancedData,
-          hasLayout: !!currentLayout,
-        })
         return
       }
       
-      console.log('Enhanced data needs regeneration', {
-        fieldsNeedingRegen: fieldsNeedingRegen.length,
-        needsLayout,
-        hasEnhancedData: !!currentEnhancedData,
-        hasLayout: !!currentLayout,
-      })
 
       setIsEnhancing(true)
       try {
@@ -191,7 +235,6 @@ export default function BusinessOverview({
               overviewLayout: result.data.layout,
             })
             
-            console.log('Saved enhanced data to localStorage')
           } catch (error) {
             // If update fails, log but continue - data is in state
             console.warn('Could not save enhanced data to localStorage:', error)
@@ -211,11 +254,32 @@ export default function BusinessOverview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [business.id, JSON.stringify(business.wizardData)])
 
-  const handleModuleAdd = async (moduleType: ModuleType) => {
+  const handleModuleAdd = async (moduleType: ModuleType, qualityLevel?: ExportQualityLevel) => {
     if (onModuleAdd) {
-      await onModuleAdd(moduleType)
-      // Refresh to show new module tab
-      window.location.reload()
+      await onModuleAdd(moduleType, qualityLevel)
+      // For brand-tone-guide, generation will be triggered automatically
+      // No need to refresh immediately - the module will update via streaming
+      if (moduleType !== 'brand-tone-guide') {
+        window.location.reload()
+      }
+    }
+  }
+
+  const handleAddBrandToneGuide = async (qualityLevel: ExportQualityLevel) => {
+    if (!onModuleAdd) {
+      console.error('onModuleAdd not provided')
+      return
+    }
+
+    try {
+      // Create module with quality level
+      await onModuleAdd('brand-tone-guide', qualityLevel)
+      // Module generation will be triggered automatically by the page component
+      // The module status will update via streaming
+    } catch (error) {
+      console.error('Error adding brand tone guide:', error)
+      logger.error('Error adding brand tone guide', error instanceof Error ? error : new Error(String(error)))
+      throw error
     }
   }
 
@@ -223,10 +287,6 @@ export default function BusinessOverview({
     setShowModuleManager(!showModuleManager)
   }
 
-  // Get business name data for hero title
-  const businessNameData = wizardData
-    ? (getCachedFieldData('businessOrOfferingName', enhancedData) as BusinessNameEnhanced | null)
-    : null
 
   const formatDate = (date: Date | null) => {
     if (!date) return 'N/A'
@@ -427,29 +487,14 @@ export default function BusinessOverview({
                 </div>
                 
                 <div className="flex-1 min-w-0 pt-2">
-                  {/* LLM-Extracted Title/Subtitle or Fallback */}
-                  {businessNameData ? (
-                    <>
-                      <h1 className="mb-3 font-heading text-4xl lg:text-5xl font-bold text-gradient-brand leading-tight">
-                        {businessNameData.title}
-                      </h1>
-                      {businessNameData.subtitle && (
-                        <p className="text-lg text-muted-foreground leading-relaxed max-w-2xl">
-                          {businessNameData.subtitle}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <h1 className="mb-3 font-heading text-4xl lg:text-5xl font-bold text-gradient-brand leading-tight">
-                        {business.name}
-                      </h1>
-                      {business.description && (
-                        <p className="text-lg text-muted-foreground leading-relaxed max-w-2xl">
-                          {business.description}
-                        </p>
-                      )}
-                    </>
+                  {/* Business Title and Description */}
+                  <h1 className="mb-3 font-heading text-4xl lg:text-5xl font-bold text-gradient-brand leading-tight">
+                    {business.name}
+                  </h1>
+                  {business.description && (
+                    <p className="text-lg text-muted-foreground leading-relaxed max-w-2xl">
+                      {business.description}
+                    </p>
                   )}
                 </div>
               </div>
@@ -522,6 +567,8 @@ export default function BusinessOverview({
         activeTabId={activeTabId}
         onTabChange={setActiveTabId}
         onAddModule={handleAddModuleClick}
+        onAddBrandToneGuide={handleAddBrandToneGuide}
+        onDeleteModule={onModuleDelete}
       />
 
       {/* Tab Content */}

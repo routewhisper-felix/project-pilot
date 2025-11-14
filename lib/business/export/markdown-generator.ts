@@ -12,6 +12,7 @@ import type { MustFields } from '@/lib/wizard/templates'
 import type { BusinessModule } from '@/lib/storage/types'
 import type { ExportQualityLevel } from './types'
 import { QUALITY_LEVEL_CONFIG } from './types'
+import { removeFollowUpPatterns } from '@/lib/modules/generators/utils/guide-cleaner'
 
 interface BusinessSummaryContext {
   businessName: string
@@ -445,7 +446,7 @@ export async function generateBusinessSummaryMarkdown(
         }),
 
         synthesizeDocument: tool({
-          description: 'Synthesize all previous analyses into a comprehensive, well-formatted markdown document following the 19-section business summary template. This is the final step that creates the complete document.',
+          description: 'Synthesize all previous analyses into a comprehensive, well-formatted markdown document following the 19-section business summary template. This is the final step that creates the complete document. Return ONLY the complete document - no follow-up questions, no offers to export, no additional text.',
           inputSchema: z.object({
             additionalNotes: z.string().optional().describe('Any additional notes or requirements for the document'),
           }),
@@ -465,7 +466,11 @@ export async function generateBusinessSummaryMarkdown(
               },
             })
 
-            const markdown = synthesisResult.text
+            let markdown = synthesisResult.text
+            
+            // Clean markdown content using shared utility
+            markdown = removeFollowUpPatterns(markdown)
+            
             // Clean up analysis store
             analysisStore.delete(contextId)
             return {
@@ -528,8 +533,11 @@ export async function generateBusinessSummaryMarkdown(
           for (const toolCall of step.toolCalls) {
             if (toolCall.toolName === 'synthesizeDocument' && toolCall.result) {
               if (typeof toolCall.result === 'object' && 'markdown' in toolCall.result) {
-                const markdown = (toolCall.result as { markdown: string }).markdown
+                let markdown = (toolCall.result as { markdown: string }).markdown
                 if (markdown && markdown.trim().length > 0) {
+                  // Clean markdown content using shared utility
+                  markdown = removeFollowUpPatterns(markdown)
+                  
                   return markdown
                 }
               }
@@ -541,7 +549,12 @@ export async function generateBusinessSummaryMarkdown(
 
     // Fallback to result text if available
     if (result.text && result.text.trim().length > 0) {
-      return result.text
+      let markdown = result.text
+      
+      // Clean markdown content using shared utility
+      markdown = removeFollowUpPatterns(markdown)
+      
+      return markdown
     }
 
     // Fallback to enhanced single-call if agent didn't produce markdown
@@ -893,7 +906,11 @@ export async function generateBusinessSummaryMarkdownStreaming(
               },
             })
 
-            const markdown = synthesisResult.text
+            let markdown = synthesisResult.text
+            
+            // Clean markdown content using shared utility
+            markdown = removeFollowUpPatterns(markdown)
+            
             // Clean up analysis store
             analysisStore.delete(contextId)
             
@@ -968,6 +985,8 @@ export async function generateBusinessSummaryMarkdownStreaming(
               if (typeof toolCall.result === 'object' && 'markdown' in toolCall.result) {
                 markdown = (toolCall.result as { markdown: string }).markdown
                 if (markdown && markdown.trim().length > 0) {
+                  // Clean markdown content using shared utility
+                  markdown = removeFollowUpPatterns(markdown)
                   break
                 }
               }
@@ -981,6 +1000,9 @@ export async function generateBusinessSummaryMarkdownStreaming(
     // Fallback to result text if available
     if (!markdown && result.text && result.text.trim().length > 0) {
       markdown = result.text
+      
+      // Clean markdown content using shared utility
+      markdown = removeFollowUpPatterns(markdown)
     }
 
     // Fallback to enhanced single-call if agent didn't produce markdown
@@ -1136,6 +1158,8 @@ Your task is to use the available tools to perform deep analysis and generate a 
 - Highly detailed with strategic insights
 - Rich in formatting and presentation
 - Actionable and evidence-based
+
+CRITICAL: When using synthesizeDocument tool, you MUST return ONLY the complete Business Summary Document. Do NOT ask follow-up questions, do NOT offer to create additional documents, do NOT ask what the user would like next. Simply return the full, complete Business Summary Document with all 19 sections. If you need to answer questions yourself, do so within the document content itself.
 
 WORKFLOW:
 1. Start with deepAnalysis tool to perform comprehensive analysis
@@ -1345,7 +1369,13 @@ Create a complete markdown document with all 19 sections:
 18) Validation Checklist (for Product Pilot)
 19) Red Flags (Auto-Detect)
 
-Use rich markdown formatting (bold, italic, tables, lists, quotes, underline). Include detailed narratives, strategic insights, and actionable recommendations. Make it CXO-ready.`
+CRITICAL: Return ONLY the complete Business Summary Document. Do NOT include:
+- Follow-up questions
+- Offers to export or create additional documents
+- Questions about what the user would like next
+- Any text beyond the document itself
+
+Simply provide the full, complete Business Summary Document with all 19 sections. Use rich markdown formatting (bold, italic, tables, lists, quotes, underline). Include detailed narratives, strategic insights, and actionable recommendations. Make it CXO-ready.`
 }
 
 /**
@@ -1395,6 +1425,8 @@ ${Object.keys(moduleData).length > 0
 - Follow the exact 19-section structure
 - Make each section comprehensive and valuable
 
+**CRITICAL: When you complete the document using synthesizeDocument tool, return ONLY the complete Business Summary Document. Do NOT ask follow-up questions, do NOT offer to export or create additional documents, do NOT ask what the user would like next. The synthesizeDocument tool should return the complete document and nothing else.**
+
 Begin by calling the deepAnalysis tool to start the analysis process.`
 }
 
@@ -1414,6 +1446,8 @@ Generate a complete Business Summary Document following a structured 19-section 
 - Rich in markdown formatting (bold, italic, tables, lists, quotes)
 - CXO-ready and actionable
 - Professional and investor-ready
+
+CRITICAL: Return ONLY the complete Business Summary Document. Do NOT ask follow-up questions, do NOT offer to export or create additional documents, do NOT ask what the user would like next. Simply return the full, complete Business Summary Document with all 19 sections.
 
 Use detailed narratives, not just bullet points. Include strategic insights, market analysis, and actionable recommendations.`
 
@@ -1435,7 +1469,9 @@ ${completedModules.length > 0
   ? completedModules.map((m) => `- ${m.type}: ${JSON.stringify(m.data, null, 2)}`).join('\n')
   : 'No completed modules'}
 
-Generate the complete document with all 19 sections, using rich markdown formatting and detailed narratives.`
+Generate the complete document with all 19 sections, using rich markdown formatting and detailed narratives.
+
+CRITICAL: Return ONLY the complete Business Summary Document. Do NOT ask follow-up questions, do NOT offer to export or create additional documents, do NOT ask what the user would like next. Simply return the full, complete Business Summary Document with all 19 sections.`
 
   const qualityConfig = QUALITY_LEVEL_CONFIG[qualityLevel]
 
@@ -1453,7 +1489,12 @@ Generate the complete document with all 19 sections, using rich markdown formatt
       },
     })
 
-    return result.text
+    let markdown = result.text
+    
+    // Clean markdown content using shared utility
+    markdown = removeFollowUpPatterns(markdown)
+    
+    return markdown
   } catch (error) {
     console.error('Enhanced single-call generation failed:', error)
     

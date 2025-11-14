@@ -1,8 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import type { WizardStep, AIResearchResponse } from '@/lib/wizard/types'
 import type { MustFields } from '@/lib/wizard/templates'
+import type { ExportQualityLevel } from '@/lib/business/export/types'
+import { QUALITY_LEVEL_CONFIG, DISABLED_QUALITY_LEVELS } from '@/lib/business/export/types'
 import { logger } from '@/lib/errors/logger'
 
 interface AIResearchButtonProps {
@@ -19,12 +22,99 @@ export default function AIResearchButton({
   const [isResearching, setIsResearching] = useState(false)
   const [researchResult, setResearchResult] = useState<AIResearchResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [qualityLevel, setQualityLevel] = useState<ExportQualityLevel>('simple')
+  const [isQualityDropdownOpen, setIsQualityDropdownOpen] = useState(false)
+  const [dropdownPosition, setDropdownPosition] = useState<{ top: number; left: number; width: number } | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const dropdownRef = useRef<HTMLDivElement>(null)
 
-  const handleResearch = async () => {
+  // Calculate and update dropdown position
+  const updateDropdownPosition = useCallback(() => {
+    if (buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect()
+      setDropdownPosition({
+        top: rect.bottom + 8,
+        left: rect.right - 256,
+        width: 256,
+      })
+    }
+  }, [])
+
+  // Calculate dropdown position when opening and update on scroll/resize
+  useEffect(() => {
+    if (isQualityDropdownOpen) {
+      updateDropdownPosition()
+      window.addEventListener('scroll', updateDropdownPosition, true)
+      window.addEventListener('resize', updateDropdownPosition)
+      return () => {
+        window.removeEventListener('scroll', updateDropdownPosition, true)
+        window.removeEventListener('resize', updateDropdownPosition)
+      }
+    } else {
+      setDropdownPosition(null)
+    }
+  }, [isQualityDropdownOpen, updateDropdownPosition])
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        buttonRef.current &&
+        dropdownRef.current &&
+        !buttonRef.current.contains(event.target as Node) &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsQualityDropdownOpen(false)
+      }
+    }
+
+    if (isQualityDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [isQualityDropdownOpen])
+
+
+  const handleApply = () => {
+    if (researchResult?.recommendation) {
+      onApply(researchResult.recommendation)
+      // Reset after applying
+      setResearchResult(null)
+    }
+  }
+
+  const getConfidenceColor = (confidence: number) => {
+    if (confidence >= 0.8) return 'text-green-600'
+    if (confidence >= 0.6) return 'text-yellow-600'
+    return 'text-orange-600'
+  }
+
+  const getConfidenceLabel = (confidence: number) => {
+    if (confidence >= 0.8) return 'High confidence'
+    if (confidence >= 0.6) return 'Medium confidence'
+    return 'Low confidence'
+  }
+
+  const qualityLevels: ExportQualityLevel[] = ['simple', 'standard', 'detailed', 'expert']
+  const qualityConfig = QUALITY_LEVEL_CONFIG[qualityLevel]
+
+  const handleQualitySelect = async (selectedQuality: ExportQualityLevel) => {
+    if (DISABLED_QUALITY_LEVELS.includes(selectedQuality)) {
+      return
+    }
+    setQualityLevel(selectedQuality)
+    setIsQualityDropdownOpen(false)
+    // Start research with selected quality level
+    await handleResearchWithQuality(selectedQuality)
+  }
+
+  const handleResearchWithQuality = async (selectedQuality: ExportQualityLevel) => {
     setIsResearching(true)
     setError(null)
     setResearchResult(null)
-    setShowReasoning(false)
 
     try {
       const response = await fetch('/api/wizard/research', {
@@ -35,6 +125,7 @@ export default function AIResearchButton({
         body: JSON.stringify({
           field,
           context,
+          qualityLevel: selectedQuality,
         }),
       })
 
@@ -61,33 +152,16 @@ export default function AIResearchButton({
     }
   }
 
-  const handleApply = () => {
-    if (researchResult?.recommendation) {
-      onApply(researchResult.recommendation)
-      // Reset after applying
-      setResearchResult(null)
-    }
-  }
-
-  const getConfidenceColor = (confidence: number) => {
-    if (confidence >= 0.8) return 'text-green-600'
-    if (confidence >= 0.6) return 'text-yellow-600'
-    return 'text-orange-600'
-  }
-
-  const getConfidenceLabel = (confidence: number) => {
-    if (confidence >= 0.8) return 'High confidence'
-    if (confidence >= 0.6) return 'Medium confidence'
-    return 'Low confidence'
-  }
-
   return (
     <div className="flex flex-col gap-4">
-      {/* Research Button */}
+      {/* AI Research Button with Integrated Dropdown */}
+      <div className="relative w-full">
       <button
-        onClick={handleResearch}
+          ref={buttonRef}
+          type="button"
+          onClick={() => !isResearching && setIsQualityDropdownOpen(!isQualityDropdownOpen)}
         disabled={isResearching}
-        className="group relative flex items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-primary bg-gradient-brand px-5 py-3 text-sm font-medium text-primary-foreground shadow-glow transition-all duration-200 hover:scale-[1.02] hover:shadow-glow-lg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 disabled:hover:shadow-glow"
+          className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-primary bg-gradient-brand px-5 py-3 text-sm font-medium text-primary-foreground shadow-glow transition-all duration-200 hover:scale-[1.02] hover:shadow-glow-lg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 disabled:hover:shadow-glow"
       >
         {isResearching ? (
           <>
@@ -110,9 +184,72 @@ export default function AIResearchButton({
               />
             </svg>
             <span>AI Research</span>
+              <svg
+                className={`h-4 w-4 transition-transform duration-200 ${isQualityDropdownOpen ? 'rotate-180' : ''}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 9l-7 7-7-7"
+                />
+              </svg>
           </>
         )}
       </button>
+
+        {/* Quality Level Dropdown */}
+        {isQualityDropdownOpen && !isResearching && dropdownPosition && typeof window !== 'undefined' && createPortal(
+          <div
+            ref={dropdownRef}
+            className="fixed rounded-xl border-2 border-border bg-card/95 backdrop-blur-sm shadow-xl z-[9999] overflow-hidden"
+            style={{
+              top: `${dropdownPosition.top}px`,
+              left: `${dropdownPosition.left}px`,
+              width: `${dropdownPosition.width}px`,
+            }}
+          >
+            <div className="p-2">
+              {qualityLevels.map((quality) => {
+                const config = QUALITY_LEVEL_CONFIG[quality]
+                const qualityLabel = quality.charAt(0).toUpperCase() + quality.slice(1)
+                const isDisabled = DISABLED_QUALITY_LEVELS.includes(quality)
+
+                return (
+                  <button
+                    key={quality}
+                    type="button"
+                    onClick={() => handleQualitySelect(quality)}
+                    disabled={isDisabled}
+                    className={`w-full text-left px-4 py-3 rounded-lg transition-all duration-200 border-2 ${
+                      isDisabled
+                        ? 'border-transparent opacity-50 cursor-not-allowed'
+                        : quality === qualityLevel
+                        ? 'border-primary/50 bg-muted/50'
+                        : 'border-transparent hover:border-primary/50 hover:bg-muted/50'
+                    }`}
+                  >
+                    <div className="mb-1">
+                      <span className={`font-semibold ${isDisabled ? 'text-muted-foreground' : 'text-foreground'}`}>
+                        {qualityLabel}
+                      </span>
+                    </div>
+                    <div className="text-sm">
+                      <span className={isDisabled ? 'text-muted-foreground/70' : 'text-muted-foreground'}>
+                        {config.description}
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
+      </div>
 
       {/* Error Message */}
       {error && (
@@ -137,16 +274,6 @@ export default function AIResearchButton({
       {/* Research Results */}
       {researchResult && (
         <div className="space-y-4 animate-fade-in">
-          {/* Research Findings */}
-          {researchResult.researchFindings && (
-            <div className="rounded-xl border-2 border-border bg-gradient-brand-subtle p-4">
-              <div className="mb-2 text-xs font-medium text-foreground">Research Findings</div>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                {researchResult.researchFindings}
-              </p>
-            </div>
-          )}
-
           {/* Recommendation */}
           {researchResult.recommendation && (
             <div className="space-y-3">

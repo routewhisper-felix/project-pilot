@@ -2,6 +2,8 @@ import { generateObject } from 'ai'
 import { z } from 'zod'
 import { MUST_FIELDS_TEMPLATE } from '@/lib/wizard/templates'
 import type { WizardStep } from '@/lib/wizard/types'
+import type { ExportQualityLevel } from '@/lib/business/export/types'
+import { QUALITY_LEVEL_CONFIG } from '@/lib/business/export/types'
 import { successResponse, validationErrorResponse, handleApiError } from '@/lib/utils/api-response'
 import { createLoggedOpenAIProvider, RateLimitError } from '@/lib/business/export/markdown-generator'
 
@@ -17,9 +19,6 @@ const researchResponseSchema = z.object({
     .min(3)
     .max(8)
     .describe('Step-by-step reasoning chain showing the AI thinking process'),
-  researchFindings: z
-    .string()
-    .describe('Summary of research findings and analysis'),
   recommendation: z
     .string()
     .describe('Final recommendation for the field based on research and reasoning'),
@@ -34,8 +33,10 @@ const researchResponseSchema = z.object({
 function getFieldSpecificPrompt(field: WizardStep, context: Record<string, string>): string {
   const fieldTemplate = MUST_FIELDS_TEMPLATE[field]
   
-  // Build comprehensive context info from ALL provided fields
-  // Include all fields except the current one being researched
+  // Build comprehensive context info from ALL provided wizard fields
+  // Include all fields from the wizard (businessOrOfferingName, targetMarket, 
+  // coreCustomerNeedOrDesire, valueProposition, shortTermBusinessGoals) except the current one being researched
+  // This ensures the AI has full context from all previously filled fields
   const contextInfo = Object.entries(context)
     .filter(([key, value]) => {
       // Exclude current field and only include non-empty values
@@ -49,92 +50,63 @@ function getFieldSpecificPrompt(field: WizardStep, context: Record<string, strin
 
   switch (field) {
     case 'targetMarket':
-      return `You are a market research expert. Analyze the business offering and perform comprehensive market research to identify the most promising target market segments.
+      return `Market research expert: Identify the most promising target market segment.
 
-Context from the business:
+Context:
 ${contextInfo || 'No additional context provided'}
 
-Your task:
-1. Analyze the business offering to understand what it does
-2. Research potential market segments that would benefit from this offering
-3. Consider demographics, psychographics, market size, and buying behavior
-4. Identify the most promising target market segment
-5. Provide detailed reasoning for why this segment is the best fit
-
-Think step-by-step:
-- What does the business offering solve?
-- Who typically faces this problem?
-- What are the characteristics of ideal customers?
+Analysis:
+- What problem does the business solve?
+- Who faces this problem? (demographics, psychographics, buying behavior)
 - What is the market size and potential?
 - Why is this segment the best target?
 
-Provide a detailed reasoning chain showing your analysis, then recommend the best target market description.`
+Provide reasoning chain and recommend the best target market description.`
 
     case 'coreCustomerNeedOrDesire':
-      return `You are a customer research and behavioral analysis expert. Based on the business offering and target market, research and identify the core customer problems and needs.
+      return `Customer research expert: Identify the core customer need or desire.
 
-Context from the business:
+Context:
 ${contextInfo || 'No additional context provided'}
 
-Your task:
-1. Analyze the business offering and target market
-2. Research common problems and pain points in this market segment
-3. Identify the core customer need or desire that this offering addresses
-4. Consider customer behavior, motivations, and unmet needs
-5. Provide detailed reasoning for why this is the core need
-
-Think step-by-step:
+Analysis:
 - What problems does the target market face?
 - What are their unmet needs or desires?
 - What pain points are most significant?
 - How does the business offering address these?
 - What is the core need that drives customer behavior?
 
-Provide a detailed reasoning chain showing your analysis, then recommend the core customer need or desire.`
+Provide reasoning chain and recommend the core customer need or desire.`
 
     case 'valueProposition':
-      return `You are a competitive strategy and positioning expert. Research the competitive landscape and analyze how to position this offering uniquely.
+      return `Competitive strategy expert: Develop a compelling value proposition that differentiates from competitors.
 
-Context from the business:
+Context:
 ${contextInfo || 'No additional context provided'}
 
-Your task:
-1. Analyze the business offering and customer need
-2. Research competitive alternatives and how they address the need
-3. Identify what makes this offering unique and valuable
-4. Develop a compelling value proposition that differentiates from competitors
-5. Provide detailed reasoning for the positioning
-
-Think step-by-step:
+Analysis:
 - What alternatives do customers currently use?
 - What are the limitations of existing solutions?
 - What unique value does this offering provide?
 - How is it different or better?
 - Why would customers choose this over alternatives?
 
-Provide a detailed reasoning chain showing your analysis, then recommend a compelling value proposition.`
+Provide reasoning chain and recommend a compelling value proposition.`
 
     case 'shortTermBusinessGoals':
-      return `You are a business strategy and goal-setting expert. Research industry benchmarks and suggest realistic, measurable short-term goals.
+      return `Business strategy expert: Suggest realistic, measurable short-term goals (3-12 months).
 
-Context from the business:
+Context:
 ${contextInfo || 'No additional context provided'}
 
-Your task:
-1. Analyze the business offering, target market, and value proposition
-2. Research industry benchmarks and typical growth patterns
-3. Identify realistic short-term goals (3-12 months)
-4. Ensure goals are specific, measurable, achievable, relevant, and time-bound (SMART)
-5. Provide detailed reasoning for why these goals are appropriate
-
-Think step-by-step:
+Analysis:
 - What are typical milestones for this type of business?
 - What are industry benchmarks for growth?
 - What is realistic given the business stage?
 - What metrics matter most (users, revenue, retention, etc.)?
-- What timeframe is appropriate for "short-term"?
+- Ensure goals are SMART (specific, measurable, achievable, relevant, time-bound)
 
-Provide a detailed reasoning chain showing your analysis, then recommend realistic short-term business goals.`
+Provide reasoning chain and recommend realistic short-term business goals.`
 
     default:
       return `Analyze the business context and provide a well-researched recommendation for: ${fieldTemplate.label}`
@@ -148,10 +120,12 @@ export async function POST(req: Request) {
       field,
       context,
       userQuestion,
+      qualityLevel = 'simple',
     }: {
       field: WizardStep
       context?: Record<string, string>
       userQuestion?: string
+      qualityLevel?: ExportQualityLevel
     } = body
 
     if (!field) {
@@ -178,6 +152,9 @@ export async function POST(req: Request) {
     }
 
     // Build context from provided data
+    // NOTE: context contains ALL wizard fields (businessOrOfferingName, targetMarket, 
+    // coreCustomerNeedOrDesire, valueProposition, shortTermBusinessGoals) from wizardState.data
+    // We filter to only include non-empty values, and getFieldSpecificPrompt will exclude the current field
     const contextData = context || {}
     const contextInfo = Object.entries(contextData)
       .filter(([_, value]) => value && typeof value === 'string' && value.trim().length > 0)
@@ -194,45 +171,39 @@ export async function POST(req: Request) {
       )
     }
 
-    const systemPrompt = `You are an expert business consultant with deep knowledge in market research, customer analysis, competitive strategy, and goal setting.
+    const systemPrompt = `You are an expert business consultant. Perform research and analysis to help fill out a specific field in a business information wizard.
 
-Your task is to perform intelligent research and analysis to help a business founder fill out a specific field in their business information wizard.
-
-CRITICAL: You MUST use ALL of the provided business context in your analysis. Every piece of information from previous fields is important and should be considered in your research and reasoning.
+CRITICAL: Use ALL provided business context in your analysis.
 
 Guidelines:
-- Use chain-of-thought reasoning - break down your analysis into clear, logical steps
-- Show your thinking process transparently
-- Base your research on ALL provided business context - use every field that has been filled
-- Consider how all previous fields relate to each other and to the current field
-- Consider industry best practices and benchmarks
-- Provide actionable, specific recommendations
-- Be realistic and practical in your suggestions
-- Explain your reasoning clearly at each step
-- Reference specific context fields in your reasoning when relevant
+- Break down analysis into clear, logical steps (3-8 steps)
+- Base recommendations on ALL provided business context
+- Consider how previous fields relate to the current field
+- Apply industry best practices and benchmarks
+- Provide specific, actionable recommendations
+- Reference specific context fields in your reasoning
 
-Structure your response with:
-1. A reasoning chain (3-8 steps) showing your analytical process that references the provided context
-2. Research findings summarizing your analysis based on the context
-3. A final recommendation that is specific and actionable, derived from the context
-4. A confidence level (0-1) indicating how certain you are in the recommendation`
+Response structure:
+1. Reasoning chain (3-8 steps) referencing the provided context
+2. Final recommendation (specific and actionable)
+3. Confidence level (0-1)`
 
     const fieldSpecificPrompt = getFieldSpecificPrompt(field, contextInfo)
     const userPrompt = `${fieldSpecificPrompt}
 
 ${userQuestion ? `\nAdditional user question: ${userQuestion}\n` : ''}
 
-Provide a comprehensive analysis with reasoning chain, research findings, and a final recommendation for: "${fieldTemplate.label}"
-
-Make sure to:
-- Show your reasoning process step-by-step
+Provide reasoning chain and final recommendation for: "${fieldTemplate.label}"
 - Base recommendations on the provided context
 - Be specific and actionable
-- Provide a confidence level for your recommendation`
+- Include confidence level (0-1)`
 
     try {
+      // Get quality level configuration
+      const qualityConfig = QUALITY_LEVEL_CONFIG[qualityLevel] || QUALITY_LEVEL_CONFIG.simple
+      
       // Use logged provider with rate limit handling
-      const model = createLoggedOpenAIProvider('gpt-5-mini', `wizard-research-${field}`)
+      const model = createLoggedOpenAIProvider(qualityConfig.model, `wizard-research-${field}`)
       
       const result = await generateObject({
         model,
@@ -241,9 +212,16 @@ Make sure to:
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-        // Note: GPT-5-mini is a reasoning model and doesn't support temperature
-        // Use providerOptions.reasoningEffort instead if needed
-        maxTokens: 2000, // Allow for longer reasoning chains
+        // Use minimal reasoning effort for efficiency, with cost-saving optimizations
+        providerOptions: {
+          openai: {
+            reasoningEffort: 'minimal', // Override to minimal for faster, more efficient research
+            textVerbosity: qualityConfig.textVerbosity,
+            serviceTier: 'flex', // 50% cheaper processing with increased latency trade-off
+            reasoningSummary: 'auto', // Get condensed reasoning summaries for transparency
+          },
+        },
+        maxTokens: qualityConfig.intermediateMaxTokens, // Use quality-specific token limit
       })
 
       return successResponse({
@@ -300,7 +278,6 @@ Make sure to:
               content: 'OpenAI API quota has been exceeded. Please check your account billing and plan details. You may need to add credits or upgrade your plan.',
             },
           ],
-          researchFindings: 'Research could not be completed due to API quota limits. Please check your OpenAI account billing and try again later.',
           recommendation: '',
           confidence: 0,
           field,
@@ -321,7 +298,6 @@ Make sure to:
               content: `OpenAI API rate limit exceeded. Please wait ${retryAfterMinutes} minute${retryAfterMinutes !== 1 ? 's' : ''} before trying again.`,
             },
           ],
-          researchFindings: 'Research could not be completed due to rate limiting. Please try again after the specified wait time.',
           recommendation: '',
           confidence: 0,
           field,
@@ -338,7 +314,6 @@ Make sure to:
             content: 'Unable to perform research at this time. Please try again or fill the field manually.',
           },
         ],
-        researchFindings: 'Research could not be completed due to an error.',
         recommendation: '',
         confidence: 0,
         field,

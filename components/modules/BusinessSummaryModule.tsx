@@ -1,79 +1,30 @@
 'use client'
 
-import type { BusinessModule } from '@/lib/storage/types'
-import type { Business } from '@/lib/storage/types'
-import type { ModuleData, ModuleStatus } from '@/lib/modules/types'
-
-interface BusinessSummaryModuleProps {
-  module: BusinessModule
-  business: Business
-  onUpdate?: (moduleId: string, data: ModuleData) => Promise<void>
-  onStatusChange?: (moduleId: string, status: ModuleStatus) => Promise<void>
-}
-
-interface BusinessSummaryData {
-  summary?: string
-  keyPoints?: string[]
-  nextSteps?: string[]
-  documentUrl?: string
-}
+import type { ModuleComponentProps, BusinessSummaryData } from '@/lib/modules/types'
+import ModuleBase, { ModuleHeader, ModuleSection } from './ModuleBase'
 
 export default function BusinessSummaryModule({
   module,
   business,
   onUpdate,
   onStatusChange,
-}: BusinessSummaryModuleProps) {
+}: ModuleComponentProps) {
   const data = module.data as BusinessSummaryData | undefined
 
-  if (module.status === 'pending' || module.status === 'in-progress') {
-    return (
-      <div className="rounded-xl border-2 border-border bg-card/60 p-12 text-center backdrop-blur-sm">
-        <div className="mb-6 flex justify-center">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-2xl bg-gradient-brand opacity-20 blur-xl" />
-            <div className="relative flex h-24 w-24 items-center justify-center rounded-2xl bg-gradient-brand shadow-glow text-5xl">
-              📄
-            </div>
-          </div>
-        </div>
-        <h3 className="mb-3 font-heading text-2xl font-bold text-foreground">
-          Business Summary {module.status === 'in-progress' ? 'In Progress' : 'Pending'}
-        </h3>
-        <p className="text-base text-muted-foreground max-w-md mx-auto">
-          {module.status === 'in-progress'
-            ? 'Generating your business summary document...'
-            : 'This module is pending. Click to start generation.'}
-        </p>
-      </div>
-    )
-  }
-
-  if (module.status === 'error') {
-    return (
-      <div className="rounded-xl border-2 border-destructive bg-destructive/10 p-8 text-center">
-        <h3 className="mb-2 font-heading text-lg font-semibold text-destructive">
-          Error Generating Summary
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          There was an error generating your business summary. Please try again.
-        </p>
-      </div>
-    )
-  }
-
   return (
+    <ModuleBase
+      module={module}
+      icon="📄"
+      title="Business Summary"
+      description="Comprehensive overview of your business information"
+    >
+
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="mb-2 font-heading text-3xl font-bold text-gradient-brand">
-            Business Summary
-          </h2>
-          <p className="text-muted-foreground">
-            Comprehensive overview of your business information
-          </p>
-        </div>
-        {data?.documentUrl && (
+        <ModuleHeader
+          title="Business Summary"
+          subtitle="Comprehensive overview of your business information"
+          action={
+            data?.documentUrl ? (
           <a
             href={data.documentUrl}
             target="_blank"
@@ -97,21 +48,20 @@ export default function BusinessSummaryModule({
               </svg>
             </span>
           </a>
-        )}
-      </div>
+            ) : undefined
+          }
+        />
 
       {data?.summary && (
-        <div className="rounded-2xl border-2 border-border bg-card/60 p-8 backdrop-blur-sm">
-          <h3 className="mb-4 font-heading text-xl font-semibold text-foreground">Summary</h3>
+          <ModuleSection title="Summary">
           <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">
             {data.summary}
           </p>
-        </div>
+          </ModuleSection>
       )}
 
       {data?.keyPoints && data.keyPoints.length > 0 && (
-        <div className="rounded-2xl border-2 border-border bg-card/60 p-8 backdrop-blur-sm">
-          <h3 className="mb-4 font-heading text-xl font-semibold text-foreground">Key Points</h3>
+          <ModuleSection title="Key Points">
           <ul className="space-y-3">
             {data.keyPoints.map((point, index) => (
               <li key={index} className="flex items-start gap-3">
@@ -122,12 +72,11 @@ export default function BusinessSummaryModule({
               </li>
             ))}
           </ul>
-        </div>
+          </ModuleSection>
       )}
 
       {data?.nextSteps && data.nextSteps.length > 0 && (
-        <div className="rounded-2xl border-2 border-primary/50 bg-gradient-brand-subtle p-8">
-          <h3 className="mb-4 font-heading text-xl font-semibold text-foreground">Next Steps</h3>
+          <ModuleSection title="Next Steps" variant="highlight">
           <ul className="space-y-3">
             {data.nextSteps.map((step, index) => (
               <li key={index} className="flex items-start gap-3">
@@ -148,15 +97,16 @@ export default function BusinessSummaryModule({
               </li>
             ))}
           </ul>
-        </div>
+          </ModuleSection>
       )}
 
       {!data?.summary && !data?.keyPoints && !data?.nextSteps && (
-        <div className="rounded-xl border-2 border-border bg-card/60 p-12 text-center backdrop-blur-sm">
-          <p className="text-muted-foreground">No business summary data available yet.</p>
-        </div>
+          <ModuleSection>
+            <p className="text-muted-foreground text-center">No business summary data available yet.</p>
+          </ModuleSection>
       )}
     </div>
+    </ModuleBase>
   )
 }
 

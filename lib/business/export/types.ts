@@ -4,9 +4,15 @@
 
 export type ExportQualityLevel = 'simple' | 'standard' | 'detailed' | 'expert'
 
+/**
+ * Disabled quality levels (visible but not clickable)
+ * Remove levels from this array to re-enable them
+ */
+export const DISABLED_QUALITY_LEVELS: ExportQualityLevel[] = ['detailed', 'expert']
+
 export interface QualityLevelConfig {
   model: 'gpt-5-mini' | 'gpt-5'
-  reasoningEffort: 'low' | 'medium' | 'high'
+  reasoningEffort: 'minimal' | 'low' | 'medium' | 'high'
   textVerbosity: 'low' | 'medium' | 'high'
   intermediateMaxTokens: number
   synthesisMaxTokens: number

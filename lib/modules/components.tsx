@@ -5,15 +5,11 @@
  * This allows dynamic loading of module components.
  */
 
-import type { ModuleType } from './types'
+import type { ModuleType, ModuleComponentProps } from './types'
 import type { ComponentType } from 'react'
 
-export interface ModuleComponentProps {
-  module: import('@/lib/storage/types').BusinessModule
-  business: import('@/lib/storage/types').Business
-  onUpdate?: (moduleId: string, data: import('./types').ModuleData) => Promise<void>
-  onStatusChange?: (moduleId: string, status: import('./types').ModuleStatus) => Promise<void>
-}
+// Re-export for convenience
+export type { ModuleComponentProps }
 
 type ModuleComponent = ComponentType<ModuleComponentProps>
 

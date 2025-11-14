@@ -68,7 +68,6 @@ export interface ReasoningStep {
 
 export interface AIResearchResponse {
   reasoningChain: ReasoningStep[]
-  researchFindings: string
   recommendation: string
   confidence: number
   field: WizardStep

@@ -92,6 +92,72 @@ export class StorageService {
   }
 
   /**
+   * Execute write operation on all active adapters
+   * In dual mode, both adapters must succeed (or at least one must succeed)
+   * In single mode, the single adapter must succeed
+   */
+  private async executeWrite<T>(
+    operation: (adapter: StorageAdapter) => Promise<T>,
+    operationName: string,
+    context?: Record<string, unknown>
+  ): Promise<T> {
+    const adapters = await this.getAdapters()
+    const isDualMode = this.mode === 'dual' && adapters.length > 1
+
+    if (adapters.length === 0) {
+      throw new StorageError(`No adapters available for ${operationName}`, undefined, context)
+    }
+
+    // Execute on all adapters
+    const results = await Promise.allSettled(
+      adapters.map((adapter) => operation(adapter))
+    )
+
+    // Collect successful and failed results
+    const successes = results.filter((r) => r.status === 'fulfilled')
+    const failures = results.filter((r) => r.status === 'rejected')
+
+    // In dual mode, we want both to succeed, but we'll accept if at least one succeeds
+    // In single mode, we require success
+    if (successes.length === 0) {
+      // All adapters failed
+      const firstFailure = failures[0]
+      if (firstFailure.status === 'rejected') {
+        throw new StorageError(
+          `Failed to ${operationName}: all adapters failed`,
+          firstFailure.reason instanceof Error ? firstFailure.reason : new Error(String(firstFailure.reason)),
+          { ...context, adapterCount: adapters.length, failures: failures.length }
+        )
+      }
+    }
+
+    // Return first successful result
+    const firstSuccess = successes[0]
+    if (firstSuccess.status === 'fulfilled') {
+      const result = firstSuccess.value
+
+      // In dual mode, log if one adapter failed (but don't throw)
+      if (isDualMode && failures.length > 0) {
+        logger.warn(
+          `${operationName} succeeded on some adapters but failed on others`,
+          undefined,
+          {
+            ...context,
+            successfulAdapters: successes.length,
+            failedAdapters: failures.length,
+            mode: this.mode,
+          }
+        )
+      }
+
+      return result
+    }
+
+    // This should never happen, but TypeScript needs it
+    throw new StorageError(`Unexpected error in ${operationName}`, undefined, context)
+  }
+
+  /**
    * Get a user by ID
    * 
    * @param userId - The user ID to retrieve
@@ -124,30 +190,11 @@ export class StorageService {
    * @throws {StorageError} If creation fails in all adapters
    */
   async createUser(user: CreateUserInput): Promise<User> {
-    const adapters = await this.getAdapters()
-    const results = await Promise.allSettled(adapters.map((adapter) => adapter.createUser(user)))
-
-    // Return first successful result
-    const success = results.find((r) => r.status === 'fulfilled')
-    if (success && success.status === 'fulfilled') {
-      return success.value
-    }
-
-    // If all failed, throw error with context
-    const failures = results.filter((r) => r.status === 'rejected')
-    if (failures.length > 0) {
-      const firstFailure = failures[0]
-      if (firstFailure.status === 'rejected') {
-        throw new StorageError('Failed to create user', firstFailure.reason instanceof Error ? firstFailure.reason : new Error(String(firstFailure.reason)), {
-          userId: user.email || 'unknown',
-          adapterCount: adapters.length,
-        })
-      }
-    }
-
-    throw new StorageError('Failed to create user: all adapters failed', undefined, {
-      adapterCount: adapters.length,
-    })
+    return this.executeWrite(
+      (adapter) => adapter.createUser(user),
+      'create user',
+      { userId: user.email || 'unknown' }
+    )
   }
 
   /**
@@ -159,6 +206,34 @@ export class StorageService {
   // Business operations
   async getBusinesses(userId: string): Promise<Business[]> {
     const adapters = await this.getAdapters()
+    const isDualMode = this.mode === 'dual' && adapters.length > 1
+
+    if (isDualMode) {
+      // In dual mode, try all adapters and merge results
+      const results = await Promise.allSettled(
+        adapters.map((adapter) => adapter.getBusinesses(userId))
+      )
+
+      // Collect all successful results
+      const allBusinesses: Business[] = []
+      const businessMap = new Map<string, Business>()
+
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          // Merge businesses by ID (deduplicate)
+          for (const business of result.value) {
+            if (!businessMap.has(business.id)) {
+              businessMap.set(business.id, business)
+              allBusinesses.push(business)
+            }
+          }
+        }
+      }
+
+      return allBusinesses
+    }
+
+    // Single mode: try adapters sequentially
     for (const adapter of adapters) {
       try {
         const result = await adapter.getBusinesses(userId)
@@ -205,31 +280,11 @@ export class StorageService {
    * @throws {StorageError} If creation fails in all adapters
    */
   async createBusiness(business: CreateBusinessInput): Promise<Business> {
-    const adapters = await this.getAdapters()
-    const results = await Promise.allSettled(
-      adapters.map((adapter) => adapter.createBusiness(business))
+    return this.executeWrite(
+      (adapter) => adapter.createBusiness(business),
+      'create business',
+      { businessName: business.name }
     )
-
-    const success = results.find((r) => r.status === 'fulfilled')
-    if (success && success.status === 'fulfilled') {
-      return success.value
-    }
-
-    const failures = results.filter((r) => r.status === 'rejected')
-    if (failures.length > 0) {
-      const firstFailure = failures[0]
-      if (firstFailure.status === 'rejected') {
-        throw new StorageError('Failed to create business', firstFailure.reason instanceof Error ? firstFailure.reason : new Error(String(firstFailure.reason)), {
-          businessName: business.name,
-          adapterCount: adapters.length,
-        })
-      }
-    }
-
-    throw new StorageError('Failed to create business: all adapters failed', undefined, {
-      businessName: business.name,
-      adapterCount: adapters.length,
-    })
   }
 
   /**
@@ -242,42 +297,25 @@ export class StorageService {
    * @throws {NotFoundError} If business not found
    */
   async updateBusiness(businessId: string, updates: Partial<Business>): Promise<Business> {
-    const adapters = await this.getAdapters()
-    const results = await Promise.allSettled(
-      adapters.map((adapter) => adapter.updateBusiness(businessId, updates))
+    return this.executeWrite(
+      (adapter) => adapter.updateBusiness(businessId, updates),
+      'update business',
+      { businessId }
     )
-
-    const success = results.find((r) => r.status === 'fulfilled')
-    if (success && success.status === 'fulfilled') {
-      return success.value
-    }
-
-    const failures = results.filter((r) => r.status === 'rejected')
-    if (failures.length > 0) {
-      const firstFailure = failures[0]
-      if (firstFailure.status === 'rejected') {
-        throw new StorageError('Failed to update business', firstFailure.reason instanceof Error ? firstFailure.reason : new Error(String(firstFailure.reason)), {
-          businessId,
-          adapterCount: adapters.length,
-        })
-      }
-    }
-
-    throw new StorageError('Failed to update business: all adapters failed', undefined, {
-      businessId,
-      adapterCount: adapters.length,
-    })
   }
 
   /**
    * Delete a business and all associated modules
    * 
    * @param businessId - The business ID to delete
-   * @throws {StorageError} If deletion fails
+   * @throws {StorageError} If deletion fails in all adapters
    */
   async deleteBusiness(businessId: string): Promise<void> {
-    const adapters = await this.getAdapters()
-    await Promise.allSettled(adapters.map((adapter) => adapter.deleteBusiness(businessId)))
+    await this.executeWrite(
+      (adapter) => adapter.deleteBusiness(businessId),
+      'delete business',
+      { businessId }
+    )
   }
 
   /**
@@ -289,6 +327,34 @@ export class StorageService {
   // Module operations
   async getModules(businessId: string): Promise<BusinessModule[]> {
     const adapters = await this.getAdapters()
+    const isDualMode = this.mode === 'dual' && adapters.length > 1
+
+    if (isDualMode) {
+      // In dual mode, try all adapters and merge results
+      const results = await Promise.allSettled(
+        adapters.map((adapter) => adapter.getModules(businessId))
+      )
+
+      // Collect all successful results
+      const allModules: BusinessModule[] = []
+      const moduleMap = new Map<string, BusinessModule>()
+
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          // Merge modules by ID (deduplicate)
+          for (const module of result.value) {
+            if (!moduleMap.has(module.id)) {
+              moduleMap.set(module.id, module)
+              allModules.push(module)
+            }
+          }
+        }
+      }
+
+      return allModules
+    }
+
+    // Single mode: try adapters sequentially
     for (const adapter of adapters) {
       try {
         const result = await adapter.getModules(businessId)
@@ -309,33 +375,11 @@ export class StorageService {
    * @throws {StorageError} If creation fails in all adapters
    */
   async addModule(businessId: string, module: CreateModuleInput): Promise<BusinessModule> {
-    const adapters = await this.getAdapters()
-    const results = await Promise.allSettled(
-      adapters.map((adapter) => adapter.addModule(businessId, module))
+    return this.executeWrite(
+      (adapter) => adapter.addModule(businessId, module),
+      'add module',
+      { businessId, moduleType: module.type }
     )
-
-    const success = results.find((r) => r.status === 'fulfilled')
-    if (success && success.status === 'fulfilled') {
-      return success.value
-    }
-
-    const failures = results.filter((r) => r.status === 'rejected')
-    if (failures.length > 0) {
-      const firstFailure = failures[0]
-      if (firstFailure.status === 'rejected') {
-        throw new StorageError('Failed to add module', firstFailure.reason instanceof Error ? firstFailure.reason : new Error(String(firstFailure.reason)), {
-          businessId,
-          moduleType: module.type,
-          adapterCount: adapters.length,
-        })
-      }
-    }
-
-    throw new StorageError('Failed to add module: all adapters failed', undefined, {
-      businessId,
-      moduleType: module.type,
-      adapterCount: adapters.length,
-    })
   }
 
   /**
@@ -347,42 +391,25 @@ export class StorageService {
    * @throws {StorageError} If update fails in all adapters
    */
   async updateModule(moduleId: string, updates: Partial<BusinessModule>): Promise<BusinessModule> {
-    const adapters = await this.getAdapters()
-    const results = await Promise.allSettled(
-      adapters.map((adapter) => adapter.updateModule(moduleId, updates))
+    return this.executeWrite(
+      (adapter) => adapter.updateModule(moduleId, updates),
+      'update module',
+      { moduleId }
     )
-
-    const success = results.find((r) => r.status === 'fulfilled')
-    if (success && success.status === 'fulfilled') {
-      return success.value
-    }
-
-    const failures = results.filter((r) => r.status === 'rejected')
-    if (failures.length > 0) {
-      const firstFailure = failures[0]
-      if (firstFailure.status === 'rejected') {
-        throw new StorageError('Failed to update module', firstFailure.reason instanceof Error ? firstFailure.reason : new Error(String(firstFailure.reason)), {
-          moduleId,
-          adapterCount: adapters.length,
-        })
-      }
-    }
-
-    throw new StorageError('Failed to update module: all adapters failed', undefined, {
-      moduleId,
-      adapterCount: adapters.length,
-    })
   }
 
   /**
    * Delete a module
    * 
    * @param moduleId - The module ID to delete
-   * @throws {StorageError} If deletion fails
+   * @throws {StorageError} If deletion fails in all adapters
    */
   async deleteModule(moduleId: string): Promise<void> {
-    const adapters = await this.getAdapters()
-    await Promise.allSettled(adapters.map((adapter) => adapter.deleteModule(moduleId)))
+    await this.executeWrite(
+      (adapter) => adapter.deleteModule(moduleId),
+      'delete module',
+      { moduleId }
+    )
   }
 
   /**
